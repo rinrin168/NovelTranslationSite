@@ -1,0 +1,24 @@
+{
+  "name": "novel-translator",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "worker": "pnpm --filter worker start",
+    "db:migrate": "pnpm --filter @nt/db migrate",
+    "build": "pnpm --filter web build",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "pnpm --filter web lint"
+  },
+  "packageManager": "pnpm@12.26.0",
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

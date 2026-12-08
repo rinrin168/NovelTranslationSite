@@ -1,0 +1,270 @@
+// Queries shared by the website and the worker.
+import { createHash } from "node:crypto";
+import { and, asc, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import type { PgDatabase } from "drizzle-orm/pg-core";
+import type { Para, Quality } from "@nt/shared";
+import * as s from "./schema.ts";
+
+// Any Drizzle Postgres database with this schema (postgres-js in production, PGlite in tests).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Database = PgDatabase<any, typeof s, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+export const hashParagraphs = (paras: Para[]) =>
+  createHash("sha256").update(paras.map((p) => p.text).join("\n")).digest("hex");
+
+// ---- Novels ------------------------------------------------------------------
+
+export type NovelSummary = s.Novel & {
+  chapterCount: number;
+  lastReadPosition: number | null;
+  lastReadTitle: string | null;
+  lastActivity: Date;
+  firstChapterId: string | null;
+};
+
+/** Every novel, most recently used first. */
+export async function listNovels(db: Database): Promise<NovelSummary[]> {
+  // Columns of the outer novels row are written as novels.x: inside a subquery a bare "id"
+  // would mean the chapter's id.
+  const lastRead = sql<string | null>`(select position from chapters c where c.id = novels.last_read_chapter_id)`;
+  const lastReadTitle = sql<string | null>`(
+    select coalesce(t.title, c.raw_title) from chapters c
+    left join lateral (select title from translations where chapter_id = c.id order by version desc limit 1) t on true
+    where c.id = novels.last_read_chapter_id)`;
+  const firstChapterId = sql<string | null>`(select id from chapters c where c.novel_id = novels.id order by position limit 1)`;
+  const chapterCount = sql<number>`(select count(*) from chapters c where c.novel_id = novels.id)`;
+  const lastActivity = sql<string>`greatest(${s.novels.createdAt}, (select max(c.created_at) from chapters c where c.novel_id = novels.id))`;
+  const rows = await db
+    .select({
+      novel: s.novels,
+      chapterCount,
+      lastReadPosition: lastRead,
+      lastReadTitle,
+      lastActivity,
+      firstChapterId,
+    })
+    .from(s.novels)
+    .orderBy(desc(lastActivity));
+  return rows.map((r) => ({
+    ...r.novel,
+    chapterCount: Number(r.chapterCount),
+    lastReadPosition: r.lastReadPosition == null ? null : Number(r.lastReadPosition),
+    lastReadTitle: r.lastReadTitle,
+    lastActivity: new Date(r.lastActivity),
+    firstChapterId: r.firstChapterId,
+  }));
+}
+
+export async function getNovel(db: Database, id: string) {
+  const [row] = await db.select().from(s.novels).where(eq(s.novels.id, id));
+  return row ?? null;
+}
+
+export async function createNovel(
+  db: Database,
+  input: { title: string; originalTitle?: string | null; styleNotes?: string | null },
+) {
+  const [row] = await db
+    .insert(s.novels)
+    .values({
+      title: input.title,
+      originalTitle: input.originalTitle || null,
+      styleNotes: input.styleNotes || null,
+      sourceLang: "zh",
+    })
+    .returning();
+  return row;
+}
+
+export async function updateNovel(
+  db: Database,
+  id: string,
+  input: { title?: string; originalTitle?: string | null; styleNotes?: string | null },
+) {
+  const values: Partial<s.Novel> = {};
+  if (input.title !== undefined) values.title = input.title;
+  if (input.originalTitle !== undefined) values.originalTitle = input.originalTitle || null;
+  if (input.styleNotes !== undefined) values.styleNotes = input.styleNotes || null;
+  if (Object.keys(values).length === 0) return getNovel(db, id);
+  const [row] = await db.update(s.novels).set(values).where(eq(s.novels.id, id)).returning();
+  return row ?? null;
+}
+
+/** Delete a novel and, through the foreign keys, its chapters, translations and glossary. */
+export async function deleteNovel(db: Database, id: string) {
+  const rows = await db.delete(s.novels).where(eq(s.novels.id, id)).returning({ id: s.novels.id });
+  return rows.length > 0;
+}
+
+export async function countChapters(db: Database, novelId: string) {
+  const [row] = await db.select({ n: count() }).from(s.chapters).where(eq(s.chapters.novelId, novelId));
+  return Number(row?.n ?? 0);
+}
+
+// ---- Chapters and translations ----------------------------------------------
+
+export type ChapterRow = {
+  id: string;
+  position: number;
+  rawTitle: string | null;
+  rawParagraphs: Para[];
+  translation: s.Translation | null;
+};
+
+/** Chapters of a novel in reading order, each with its latest translation. */
+export async function listChapters(db: Database, novelId: string): Promise<ChapterRow[]> {
+  const chapters = await db
+    .select({
+      id: s.chapters.id,
+      position: s.chapters.position,
+      rawTitle: s.chapters.rawTitle,
+      rawParagraphs: s.chapters.rawParagraphs,
+    })
+    .from(s.chapters)
+    .where(eq(s.chapters.novelId, novelId))
+    .orderBy(asc(s.chapters.position));
+  if (chapters.length === 0) return [];
+  const latest = await latestTranslations(
+    db,
+    chapters.map((c) => c.id),
+  );
+  return chapters.map((c) => ({
+    ...c,
+    position: Number(c.position),
+    translation: latest.get(c.id) ?? null,
+  }));
+}
+
+async function latestTranslations(db: Database, chapterIds: string[]) {
+  const rows = await db
+    .selectDistinctOn([s.translations.chapterId])
+    .from(s.translations)
+    .where(inArray(s.translations.chapterId, chapterIds))
+    .orderBy(s.translations.chapterId, desc(s.translations.version));
+  return new Map(rows.map((r) => [r.chapterId, r]));
+}
+
+export async function getChapter(db: Database, id: string) {
+  const [row] = await db.select().from(s.chapters).where(eq(s.chapters.id, id));
+  return row ? { ...row, position: Number(row.position) } : null;
+}
+
+/** Everything the reader page needs for one chapter. */
+export async function getReaderChapter(db: Database, chapterId: string) {
+  const chapter = await getChapter(db, chapterId);
+  if (!chapter) return null;
+  const [novel, translation] = await Promise.all([
+    getNovel(db, chapter.novelId),
+    latestTranslations(db, [chapter.id]).then((m) => m.get(chapter.id) ?? null),
+  ]);
+  if (!novel) return null;
+  return { chapter, novel, translation };
+}
+
+export async function getTranslation(db: Database, id: string) {
+  const [row] = await db.select().from(s.translations).where(eq(s.translations.id, id));
+  return row ?? null;
+}
+
+/**
+ * Save a pasted chapter and its first translation row in one transaction. Pasting the
+ * same text into the same novel again returns the saved chapter instead of a new one.
+ */
+export async function addPastedChapter(
+  db: Database,
+  input: { novelId: string; title: string | null; paragraphs: Para[]; quality: Quality; sourceUrl?: string | null },
+): Promise<{ chapterId: string; translationId: string; existing: boolean }> {
+  const rawHash = hashParagraphs(input.paragraphs);
+  return db.transaction(async (tx) => {
+    const [same] = await tx
+      .select({ id: s.chapters.id })
+      .from(s.chapters)
+      .where(and(eq(s.chapters.novelId, input.novelId), eq(s.chapters.rawHash, rawHash)));
+    if (same) {
+      const latest = (await latestTranslations(tx, [same.id])).get(same.id);
+      if (latest) return { chapterId: same.id, translationId: latest.id, existing: true };
+    }
+    // Lock the novel row so two adds at once cannot take the same position.
+    await tx.execute(sql`select 1 from novels where id = ${input.novelId} for update`);
+    const [{ next }] = await tx
+      .select({ next: sql<string>`coalesce(floor(max(${s.chapters.position})), 0) + 1` })
+      .from(s.chapters)
+      .where(eq(s.chapters.novelId, input.novelId));
+    const [chapter] = await tx
+      .insert(s.chapters)
+      .values({
+        novelId: input.novelId,
+        position: String(next),
+        rawTitle: input.title,
+        rawParagraphs: input.paragraphs,
+        rawHash,
+        sourceUrl: input.sourceUrl ?? null,
+      })
+      .returning({ id: s.chapters.id });
+    const [translation] = await tx
+      .insert(s.translations)
+      .values({ chapterId: chapter.id, quality: input.quality, status: "queued" })
+      .returning({ id: s.translations.id });
+    return { chapterId: chapter.id, translationId: translation.id, existing: false };
+  });
+}
+
+export async function setLastRead(db: Database, novelId: string, chapterId: string) {
+  await db.update(s.novels).set({ lastReadChapterId: chapterId }).where(eq(s.novels.id, novelId));
+}
+
+/** Requests made to a model since a moment (the start of Google's day). */
+export async function requestsSince(db: Database, model: string, since: Date) {
+  const [row] = await db
+    .select({ n: count() })
+    .from(s.usageEvents)
+    .where(and(eq(s.usageEvents.model, model), gte(s.usageEvents.createdAt, since)));
+  return Number(row?.n ?? 0);
+}
+
+export async function recentFailures(db: Database, limit = 5) {
+  return db
+    .select({
+      translationId: s.translations.id,
+      chapterId: s.chapters.id,
+      position: s.chapters.position,
+      rawTitle: s.chapters.rawTitle,
+      novelTitle: s.novels.title,
+      errorCode: s.translations.errorCode,
+      createdAt: s.translations.createdAt,
+    })
+    .from(s.translations)
+    .innerJoin(s.chapters, eq(s.chapters.id, s.translations.chapterId))
+    .innerJoin(s.novels, eq(s.novels.id, s.chapters.novelId))
+    .where(eq(s.translations.status, "failed"))
+    .orderBy(desc(s.translations.createdAt))
+    .limit(limit);
+}
+
+// ---- Glossary (used by the worker in phase 2; the glossary page comes in phase 4) ----
+
+export async function listGlossary(db: Database, novelId: string) {
+  return db.select().from(s.glossaryTerms).where(eq(s.glossaryTerms.novelId, novelId));
+}
+
+/** Add suggested terms. A term that already exists, confirmed or not, is never overwritten. */
+export async function addSuggestedTerms(
+  db: Database,
+  novelId: string,
+  terms: { source: string; english: string; kind: "character" | "title" | "term"; gender: "male" | "female" | "other" | "unknown" }[],
+) {
+  if (terms.length === 0) return;
+  await db
+    .insert(s.glossaryTerms)
+    .values(
+      terms.map((t) => ({
+        novelId,
+        sourceTerm: t.source,
+        englishTerm: t.english,
+        kind: t.kind,
+        gender: t.kind === "character" ? t.gender : null,
+        confirmed: false,
+      })),
+    )
+    .onConflictDoNothing();
+}

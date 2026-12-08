@@ -1,0 +1,40 @@
+import type { Quality } from "@nt/shared";
+
+const num = (value: string | undefined, fallback: number) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+};
+
+export type ModelConfig = { name: string; perDay: number; waitSeconds: number };
+
+/** Model names and limits come from the environment, never from code. See .env.example. */
+export function loadConfig(env = process.env) {
+  const standard: ModelConfig = {
+    name: env.MODEL_STANDARD || "gemini-3.5-flash-lite",
+    perDay: num(env.REQUESTS_PER_DAY_STANDARD, 450),
+    waitSeconds: 7,
+  };
+  const high: ModelConfig = {
+    name: env.MODEL_HIGH || "gemini-3.8-flash",
+    perDay: num(env.REQUESTS_PER_DAY_HIGH, 18),
+    waitSeconds: 13,
+  };
+  const backup: ModelConfig = {
+    name: env.MODEL_BACKUP || "gemini-3.1-flash-lite",
+    perDay: num(env.REQUESTS_PER_DAY_BACKUP, standard.perDay),
+    waitSeconds: 7,
+  };
+  return {
+    databaseUrl: env.DATABASE_URL,
+    geminiKey: env.GEMINI_API_KEY,
+    models: { standard, high, backup },
+    primaryFor(quality: Quality) {
+      return quality === "high" ? high : standard;
+    },
+    byName(name: string): ModelConfig {
+      return [standard, high, backup].find((m) => m.name === name) ?? { name, perDay: standard.perDay, waitSeconds: 7 };
+    },
+  };
+}
+
+export type Config = ReturnType<typeof loadConfig>;

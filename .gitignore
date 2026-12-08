@@ -1,0 +1,12 @@
+node_modules/
+.env*
+!.env.example
+*.tsbuildinfo
+coverage/
+.DS_Store
+
+# Phase 1 test folder: keep the script, never the key, chapters or results.
+novel-test/.env
+novel-test/usage.json
+novel-test/novels/*
+!novel-test/novels/README.md

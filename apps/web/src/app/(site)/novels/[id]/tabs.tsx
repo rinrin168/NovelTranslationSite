@@ -1,0 +1,22 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+/** Parts of one novel, each with its own address. The Glossary tab arrives with the glossary page in phase 4. */
+export function Tabs({ novelId }: { novelId: string }) {
+  const path = usePathname();
+  const tabs = [
+    { href: `/novels/${novelId}`, label: "Chapters" },
+    { href: `/novels/${novelId}/details`, label: "Details" },
+  ];
+  return (
+    <nav className="tabs" aria-label="Novel">
+      {tabs.map((t) => (
+        <Link key={t.href} href={t.href} aria-current={path === t.href ? "page" : undefined}>
+          {t.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
