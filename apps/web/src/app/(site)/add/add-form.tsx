@@ -11,8 +11,7 @@ type Props = {
   left: { standard: number; high: number };
 };
 
-const NEW = "new";
-type Errors = Partial<Record<"novel" | "title" | "text" | "form", string>>;
+type Errors = Partial<Record<"text" | "form", string>>;
 
 /** Checks done in the browser too, so mistakes show before anything is sent. */
 function checkText(text: string): string | undefined {
@@ -25,16 +24,14 @@ function checkText(text: string): string | undefined {
 
 export function AddChapterForm({ novels, preselected, left }: Props) {
   const router = useRouter();
-  const [novelId, setNovelId] = useState(preselected ?? novels[0]?.id ?? NEW);
+  const [novelId, setNovelId] = useState(preselected ?? novels[0]?.id ?? "");
   const [quality, setQuality] = useState<"standard" | "high">("standard");
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
 
   async function submit(form: FormData) {
     const text = String(form.get("text") ?? "");
-    const title = String(form.get("title") ?? "").trim();
     const found: Errors = {};
-    if (novelId === NEW && !title) found.title = "Enter a title.";
     const textError = checkText(text);
     if (textError) found.text = textError;
     setErrors(found);
@@ -42,22 +39,10 @@ export function AddChapterForm({ novels, preselected, left }: Props) {
 
     setBusy(true);
     try {
-      let id = novelId;
-      if (novelId === NEW) {
-        const res = await fetch("/api/novels", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title, originalTitle: String(form.get("originalTitle") ?? "") }),
-        });
-        const body = await res.json();
-        if (!res.ok) throw Object.assign(new Error(body.error), { field: body.field === "title" ? "title" : "form" });
-        id = body.id;
-        setNovelId(id);
-      }
       const res = await fetch("/api/chapters", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ novelId: id, text, quality }),
+        body: JSON.stringify({ novelId, text, quality }),
       });
       const body = await res.json();
       if (!res.ok) throw Object.assign(new Error(body.error), { field: body.field === "text" ? "text" : "form" });
@@ -82,7 +67,12 @@ export function AddChapterForm({ novels, preselected, left }: Props) {
   const requestsLeft = quality === "high" ? left.high : left.standard;
 
   return (
-    <form action={submit} className="stack" noValidate>
+    <form
+      onSubmit={(e) => {
+        // Not `action`: that would hold back the busy state until the request ends, allowing a second click.
+        e.preventDefault();
+        void submit(new FormData(e.currentTarget));
+      }} className="stack card" noValidate>
       <div className="field">
         <label htmlFor="novel">Novel</label>
         <select id="novel" className="input" value={novelId} onChange={(e) => setNovelId(e.target.value)}>
@@ -91,24 +81,8 @@ export function AddChapterForm({ novels, preselected, left }: Props) {
               {n.title}
             </option>
           ))}
-          <option value={NEW}>New novel</option>
         </select>
       </div>
-
-      {novelId === NEW && (
-        <>
-          <div className="field">
-            <label htmlFor="title">English title</label>
-            <input id="title" name="title" className="input" {...fieldProps("title")} />
-            <p className="hint">A working title is fine; you can change it later.</p>
-            {fieldError("title")}
-          </div>
-          <div className="field">
-            <label htmlFor="originalTitle">Chinese title</label>
-            <input id="originalTitle" name="originalTitle" lang="zh" className="input" />
-          </div>
-        </>
-      )}
 
       <div className="field">
         <label htmlFor="text">Chinese text</label>

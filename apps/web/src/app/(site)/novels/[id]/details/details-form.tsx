@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
 
-type Props = { id: string; title: string; originalTitle: string; styleNotes: string };
+type Props = { id: string; title: string; originalTitle: string; styleNotes: string; description: string };
 
 export function DetailsForm(props: Props) {
   const router = useRouter();
@@ -21,6 +21,7 @@ export function DetailsForm(props: Props) {
         title: String(form.get("title") ?? ""),
         originalTitle: String(form.get("originalTitle") ?? ""),
         styleNotes: String(form.get("styleNotes") ?? ""),
+        description: String(form.get("description") ?? ""),
       }),
     }).catch(() => null);
     if (!res?.ok) {
@@ -35,7 +36,12 @@ export function DetailsForm(props: Props) {
 
   const titleError = error?.field === "title" ? error.message : null;
   return (
-    <form action={save} className="stack" noValidate>
+    <form
+      onSubmit={(e) => {
+        // Not `action`: that would hold back the busy state until the request ends, allowing a second click.
+        e.preventDefault();
+        void save(new FormData(e.currentTarget));
+      }} className="stack" noValidate>
       <div className="field">
         <label htmlFor="title">English title</label>
         <input
@@ -52,6 +58,11 @@ export function DetailsForm(props: Props) {
         <label htmlFor="originalTitle">Chinese title</label>
         <input id="originalTitle" name="originalTitle" lang="zh" className="input" defaultValue={props.originalTitle} />
         <p className="hint">Shown on the book spine.</p>
+      </div>
+      <div className="field">
+        <label htmlFor="description">Description</label>
+        <textarea id="description" name="description" className="input" defaultValue={props.description} />
+        <p className="hint">What the story is about. Shown on the novel’s page.</p>
       </div>
       <div className="field">
         <label htmlFor="styleNotes">Style notes for the translator</label>
@@ -98,7 +109,7 @@ export function DeleteNovel({ id, chapterCount }: { id: string; chapterCount: nu
       setError("The novel wasn't deleted. Check your connection and try again.");
       return;
     }
-    router.push("/?deleted=1");
+    router.push("/library?deleted=1");
     router.refresh();
   }
 

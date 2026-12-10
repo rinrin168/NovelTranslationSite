@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { listNovels } from "@nt/db";
 import { db, usageToday } from "@/lib/server";
 import { AddChapterForm } from "./add-form";
@@ -6,6 +7,8 @@ import { AddChapterForm } from "./add-form";
 export default async function AddPage(props: PageProps<"/add">) {
   const { novel } = await props.searchParams;
   const [novels, usage] = await Promise.all([listNovels(db()), usageToday()]);
+  // A chapter belongs to a novel, so make one first.
+  if (novels.length === 0) redirect("/novels/new");
   const preselected = typeof novel === "string" && novels.some((n) => n.id === novel) ? novel : undefined;
   return (
     <main className="page page-narrow">

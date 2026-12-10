@@ -79,7 +79,7 @@ DATABASE_URL=postgresql://...
 LOCAL_DEV_NO_AUTH=1
 ```
 
-`LOCAL_DEV_NO_AUTH` turns off the owner check, and it works only under `pnpm dev`, never in a production build. Delete the line once sign-in is set up.
+`LOCAL_DEV_NO_AUTH` turns off the owner check. It works only under `pnpm dev`, never in a production build, and `pnpm dev` accepts connections from this computer only. Delete the line if you want sign-in on your computer too.
 
 ### 4. Put the website on Vercel
 

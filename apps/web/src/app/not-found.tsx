@@ -6,7 +6,7 @@ export default function NotFound() {
       <div className="empty">
         <h1>This page doesn&rsquo;t exist</h1>
         <p className="muted">It may have been deleted, or the address has a typo.</p>
-        <Link href="/" className="btn btn-primary">
+        <Link href="/library" className="btn btn-primary">
           Go to Library
         </Link>
       </div>

@@ -6,27 +6,27 @@ import { Library, Plus, Settings } from "lucide-react";
 
 const novelIdFrom = (path: string) => path.match(/^\/novels\/([0-9a-f-]{36})/)?.[1];
 
-/** Top bar: site name, Library, Settings and an outlined Add chapter button. */
+/** Top bar: site name, Library, Settings and an outlined button: Add chapter inside a novel, else Add novel. */
 export function TopBar() {
   const path = usePathname();
   const novelId = novelIdFrom(path);
-  const addHref = novelId ? `/add?novel=${novelId}` : "/add";
-  const isLibrary = path === "/" || path.startsWith("/novels");
+  const addHref = novelId ? `/add?novel=${novelId}` : "/novels/new";
+  const isLibrary = path === "/library" || (path.startsWith("/novels") && path !== "/novels/new");
   return (
     <header className="topbar">
       <nav className="topbar-inner" aria-label="Main">
         <Link href="/" className="brand">
           My Novels
         </Link>
-        <Link href="/" className="navlink" aria-current={isLibrary ? "page" : undefined}>
+        <Link href="/library" className="navlink" aria-current={isLibrary ? "page" : undefined}>
           Library
         </Link>
         <Link href="/settings" className="navlink" aria-current={path === "/settings" ? "page" : undefined}>
           Settings
         </Link>
-        <Link href={addHref} className="btn btn-secondary" aria-current={path === "/add" ? "page" : undefined}>
+        <Link href={addHref} className="btn btn-secondary" aria-current={path === addHref ? "page" : undefined}>
           <Plus className="icon" aria-hidden />
-          Add chapter
+          {novelId ? "Add chapter" : "Add novel"}
         </Link>
       </nav>
     </header>
@@ -38,8 +38,13 @@ export function BottomBar() {
   const path = usePathname();
   const novelId = novelIdFrom(path);
   const items = [
-    { href: "/", label: "Library", Icon: Library, current: path === "/" || path.startsWith("/novels") },
-    { href: novelId ? `/add?novel=${novelId}` : "/add", label: "Add", Icon: Plus, current: path === "/add" },
+    { href: "/library", label: "Library", Icon: Library, current: path === "/library" || (path.startsWith("/novels") && path !== "/novels/new") },
+    {
+      href: novelId ? `/add?novel=${novelId}` : "/novels/new",
+      label: "Add",
+      Icon: Plus,
+      current: path === "/add" || path === "/novels/new",
+    },
     { href: "/settings", label: "Settings", Icon: Settings, current: path === "/settings" },
   ];
   return (

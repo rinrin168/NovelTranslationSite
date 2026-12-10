@@ -1,3 +1,4 @@
+import { Backdrop } from "@/components/backdrop";
 import { BottomBar, TopBar } from "@/components/nav";
 import { requireOwner } from "@/lib/auth";
 
@@ -9,6 +10,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   await requireOwner();
   return (
     <>
+      <Backdrop />
       <TopBar />
       {children}
       <BottomBar />

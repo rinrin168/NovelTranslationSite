@@ -7,12 +7,23 @@ function glazeFor(id: string) {
   return GLAZES[sum % GLAZES.length];
 }
 
-type Props = { id: string; title: string; size?: "small" | "normal" | "large" };
+type Props = { id: string; title: string; size?: "small" | "normal" | "large"; cover?: string | null };
 
-export function Spine({ id, title, size = "normal" }: Props) {
+export function Spine({ id, title, size = "normal", cover }: Props) {
   const classes = ["spine"];
   if (size !== "normal") classes.push(`spine-${size}`);
-  if (title.length > 10 && size !== "small") classes.push("spine-long");
+  // English titles read across the cover; Chinese ones stand upright.
+  if (!/\p{Script=Han}/u.test(title)) classes.push("spine-latin");
+  else if (title.length > 10 && size !== "small") classes.push("spine-long");
+  if (cover) {
+    return (
+      <div className={`${classes.join(" ")} spine-cover`} aria-hidden="true">
+        {/* A small private picture served by our own API, so next/image adds nothing. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={cover} alt="" />
+      </div>
+    );
+  }
   const style = { "--glaze": `var(--glaze-${glazeFor(id)})` } as React.CSSProperties;
   return (
     <div className={classes.join(" ")} style={style} aria-hidden="true">

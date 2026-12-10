@@ -2,11 +2,12 @@ import Link from "next/link";
 import { listNovels } from "@nt/db";
 import { Spine } from "@/components/spine";
 import { Toast } from "@/components/toast";
+import { coverUrl } from "@/lib/cover";
 import { db } from "@/lib/server";
 import { Shelf, type ShelfBook } from "./shelf";
 
-/** Library, at /. Main action: Continue reading. */
-export default async function LibraryPage(props: PageProps<"/">) {
+/** Library, at /library. Main action: Continue reading. */
+export default async function LibraryPage(props: PageProps<"/library">) {
   const { deleted } = await props.searchParams;
   const novels = await listNovels(db());
 
@@ -16,10 +17,11 @@ export default async function LibraryPage(props: PageProps<"/">) {
         <div className="empty">
           <h1>Add your first novel</h1>
           <p className="muted">
-            Paste a Chinese chapter and it will be translated into English. Your novels will stand here on the shelf.
+            Name the novel, then add its chapters to have them translated into English. Your novels will stand here on the
+            shelf.
           </p>
-          <Link href="/add" className="btn btn-primary">
-            Add chapter
+          <Link href="/novels/new" className="btn btn-primary">
+            Add novel
           </Link>
         </div>
         {deleted && <Toast message="Novel deleted" />}
@@ -33,6 +35,7 @@ export default async function LibraryPage(props: PageProps<"/">) {
     id: n.id,
     title: n.title,
     originalTitle: n.originalTitle,
+    cover: coverUrl(n),
     progress:
       n.chapterCount === 0
         ? "No chapters yet"
@@ -45,7 +48,7 @@ export default async function LibraryPage(props: PageProps<"/">) {
     <main className="page">
       {resume && (
         <section className="resume" aria-labelledby="resume-title">
-          <Spine id={resume.id} title={resume.originalTitle || resume.title} size="large" />
+          <Spine id={resume.id} title={resume.originalTitle || resume.title} size="large" cover={coverUrl(resume)} />
           <div className="resume-body">
             <h1 id="resume-title">{resume.title}</h1>
             <p className="muted">
@@ -53,9 +56,14 @@ export default async function LibraryPage(props: PageProps<"/">) {
                 ? `Chapter ${resume.lastReadPosition} of ${resume.chapterCount}${resume.lastReadTitle ? `, ${resume.lastReadTitle}` : ""}`
                 : `${resume.chapterCount} ${resume.chapterCount === 1 ? "chapter" : "chapters"}, not started`}
             </p>
-            <Link href={`/read/${resume.lastReadChapterId ?? resume.firstChapterId}`} className="btn btn-primary">
-              {resume.lastReadChapterId ? "Continue reading" : "Start reading"}
-            </Link>
+            <div className="row">
+              <Link href={`/read/${resume.lastReadChapterId ?? resume.firstChapterId}`} className="btn btn-primary">
+                {resume.lastReadChapterId ? "Continue reading" : "Start reading"}
+              </Link>
+              <Link href={`/novels/${resume.id}`} className="btn btn-secondary">
+                Novel details
+              </Link>
+            </div>
           </div>
         </section>
       )}

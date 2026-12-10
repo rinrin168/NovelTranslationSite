@@ -8,6 +8,7 @@ import { ChapterStatus } from "@/components/chapter-status";
 import { formatTime } from "@/components/states";
 import { SHOW_CHINESE, useStoredFlag } from "@/lib/prefs";
 import type { TranslationView } from "@/lib/views";
+import { ChapterOptions } from "./chapter-options";
 
 type Props = {
   chapterId: string;
@@ -16,12 +17,14 @@ type Props = {
   rawTitle: string | null;
   raw: Para[];
   sourceUrl: string | null;
+  previousId: string | null;
+  nextId: string | null;
   initial: TranslationView | null;
 };
 
 const WORKING = new Set(["queued", "fetching", "translating", "checking"]);
 
-export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, initial }: Props) {
+export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, previousId, nextId, initial }: Props) {
   const [view, setView] = useState(initial);
   const [offline, setOffline] = useState(false);
   const [showChinese, setShowChinese] = useStoredFlag(SHOW_CHINESE, false);
@@ -78,15 +81,22 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, i
           <ArrowLeft className="icon" aria-hidden />
         </Link>
         <p className="muted">{novel.title}</p>
-        <button
-          type="button"
-          className="btn btn-icon"
-          aria-pressed={showChinese}
-          aria-label="Show the Chinese"
-          onClick={() => setShowChinese(!showChinese)}
-        >
-          <Languages className="icon" aria-hidden />
-        </button>
+        <div className="flex">
+          <button
+            type="button"
+            className="btn btn-icon"
+            aria-pressed={showChinese}
+            aria-label="Show the Chinese"
+            onClick={() => setShowChinese(!showChinese)}
+          >
+            <Languages className="icon" aria-hidden />
+          </button>
+          <ChapterOptions
+            chapterId={chapterId}
+            originalText={[rawTitle, ...raw.map((p) => p.text)].filter(Boolean).join("\n")}
+            busyTranslating={Boolean(view && ["fetching", "translating", "checking"].includes(view.status))}
+          />
+        </div>
       </header>
 
       <article className="chapter">
@@ -149,10 +159,20 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, i
         </div>
 
         <nav className="chapter-end" aria-label="Chapter">
-          <Link href={`/novels/${novel.id}`} className="btn btn-secondary">
+          {previousId && (
+            <Link href={`/read/${previousId}`} className="btn btn-secondary">
+              Previous
+            </Link>
+          )}
+          <Link href={`/novels/${novel.id}`} className="btn btn-quiet">
             Chapter list
           </Link>
-          {sourceUrl ? (
+          {nextId ? (
+            // One filled button per page: the paste box has its own while it is showing.
+            <Link href={`/read/${nextId}`} className={`btn ${view?.status === "needs_text" ? "btn-secondary" : "btn-primary"}`}>
+              Next
+            </Link>
+          ) : sourceUrl ? (
             <a href={sourceUrl} className="btn btn-quiet" rel="noreferrer noopener" target="_blank">
               Open original
             </a>
@@ -228,7 +248,12 @@ function PasteBox({ chapterId, current, onSent }: { chapterId: string; current: 
   return (
     <Notice kind="warn">
       <p>We couldn&rsquo;t read this page. Paste the chapter text to continue.</p>
-      <form action={send} className="stack" noValidate>
+      <form
+        onSubmit={(e) => {
+          // Not `action`: that would hold back the busy state until the request ends, allowing a second click.
+          e.preventDefault();
+          void send(new FormData(e.currentTarget));
+        }} className="stack" noValidate>
         <div className="field">
           <label htmlFor="paste">Chinese text</label>
           <textarea

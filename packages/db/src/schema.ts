@@ -30,7 +30,14 @@ export const novels = pgTable("novels", {
   sourceHost: text("source_host"),
   styleNotes: text("style_notes"),
   lastReadChapterId: uuid("last_read_chapter_id"),
+  description: text("description"),
+  coverUpdatedAt: timestamp("cover_updated_at", { withTimezone: true }),
   createdAt: createdAt(),
+});
+
+export const novelCovers = pgTable("novel_covers", {
+  novelId: uuid("novel_id").primaryKey(),
+  imageBase64: text("image_base64").notNull(),
 });
 
 export const chapters = pgTable("chapters", {

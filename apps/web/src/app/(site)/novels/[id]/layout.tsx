@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getNovel, listChapters } from "@nt/db";
 import { Spine } from "@/components/spine";
 import { isUuid } from "@/lib/api";
+import { coverUrl } from "@/lib/cover";
 import { db } from "@/lib/server";
 import { Tabs } from "./tabs";
 
@@ -21,7 +22,7 @@ export default async function NovelLayout(props: LayoutProps<"/novels/[id]">) {
   return (
     <main className="page">
       <div className="resume mb-12">
-        <Spine id={novel.id} title={novel.originalTitle || novel.title} />
+        <Spine id={novel.id} title={novel.originalTitle || novel.title} size="large" cover={coverUrl(novel)} />
         <div className="resume-body">
           <h1>{novel.title}</h1>
           {novel.originalTitle && (
@@ -29,6 +30,10 @@ export default async function NovelLayout(props: LayoutProps<"/novels/[id]">) {
               {novel.originalTitle}
             </p>
           )}
+          <p className="muted small">
+            {chapters.length === 0 ? "No chapters yet" : `${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}`}
+          </p>
+          {novel.description && <p className="whitespace-pre-line">{novel.description}</p>}
           <Link href={action.href} className="btn btn-primary">
             {action.label}
           </Link>

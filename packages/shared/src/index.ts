@@ -59,6 +59,7 @@ export const CreateNovelBody = z.object({
   title: z.string().trim().min(1, "Enter a title.").max(200),
   originalTitle: z.string().trim().max(200).optional().or(z.literal("")),
   styleNotes: z.string().trim().max(2000).optional().or(z.literal("")),
+  description: z.string().trim().max(4000).optional().or(z.literal("")),
 });
 export type CreateNovelBody = z.infer<typeof CreateNovelBody>;
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Spine } from "@/components/spine";
 
-export type ShelfBook = { id: string; title: string; originalTitle: string | null; progress: string };
+export type ShelfBook = { id: string; title: string; originalTitle: string | null; progress: string; cover: string | null };
 
 /** A shelf of spines with title and progress. A search box appears once there are more than 12 novels. */
 export function Shelf({ books }: { books: ShelfBook[] }) {
@@ -43,7 +43,7 @@ export function Shelf({ books }: { books: ShelfBook[] }) {
           {shown.map((b) => (
             <li key={b.id}>
               <Link href={`/novels/${b.id}`} className="book">
-                <Spine id={b.id} title={b.originalTitle || b.title} />
+                <Spine id={b.id} title={b.originalTitle || b.title} cover={b.cover} />
                 <strong>{b.title}</strong>
                 <span className="muted small">{b.progress}</span>
               </Link>

@@ -5,16 +5,18 @@ import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { addPastedChapter, createNovel, eq, getTranslation, glossaryTerms, listNovels, schema, setLastRead, usageEvents, type Database } from "@nt/db";
+import { addPastedChapter, createNovel, eq, getCover, getNeighbours, getNovel, setCover, getTranslation, retranslate, glossaryTerms, listNovels, schema, setLastRead, usageEvents, type Database } from "@nt/db";
 import type { Para } from "@nt/shared";
 import type { Provider } from "@nt/translate";
 import { loadConfig } from "../src/config.ts";
 import { processTranslation, type Deps } from "../src/process.ts";
 
-const schemaSql = fs.readFileSync(
-  path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../packages/db/sql/0001_schema.sql"),
-  "utf8",
-);
+const sqlDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../packages/db/sql");
+const schemaSql = fs
+  .readdirSync(sqlDir)
+  .sort()
+  .map((f) => fs.readFileSync(path.join(sqlDir, f), "utf8"))
+  .join("\n");
 
 let db: Database;
 beforeEach(async () => {
@@ -173,5 +175,50 @@ describe("listNovels", () => {
     expect(novel.lastReadPosition).toBe(2);
     expect(novel.lastReadTitle).toBe("第二章");
     expect(novel.firstChapterId).toBe(first.chapterId);
+  });
+});
+
+describe("chapter navigation", () => {
+  it("finds the chapters before and after one", async () => {
+    const novel = await createNovel(db, { title: "Neighbours" });
+    const add = (text: string) =>
+      addPastedChapter(db, { novelId: novel.id, title: null, paragraphs: [{ id: 1, text }], quality: "standard" });
+    const [a, b] = [await add("第一章"), await add("第二章")];
+    expect(await getNeighbours(db, novel.id, a.chapterId)).toEqual({ previousId: null, nextId: b.chapterId });
+    expect(await getNeighbours(db, novel.id, b.chapterId)).toEqual({ previousId: a.chapterId, nextId: null });
+  });
+});
+
+describe("translate again", () => {
+  it("reuses a waiting translation, then adds a version once it is done", async () => {
+    const novel = await createNovel(db, { title: "Again" });
+    const first = await addPastedChapter(db, { novelId: novel.id, title: null, paragraphs: [{ id: 1, text: "第一版" }], quality: "standard" });
+    const edit = (text: string) =>
+      retranslate(db, first.chapterId, { title: null, paragraphs: [{ id: 1, text }], quality: "high" });
+
+    expect(await edit("改过的")).toEqual({ translationId: first.translationId });
+
+    const setStatus = (status: "translating" | "done") =>
+      db.update(schema.translations).set({ status }).where(eq(schema.translations.id, first.translationId));
+    await setStatus("translating");
+    expect(await edit("太早了")).toBeNull();
+
+    await setStatus("done");
+    const next = await edit("又改了");
+    expect(next!.translationId).not.toBe(first.translationId);
+    expect((await getTranslation(db, next!.translationId))).toMatchObject({ version: 2, quality: "high", status: "queued" });
+  });
+});
+
+describe("covers", () => {
+  it("saves, replaces and removes a cover", async () => {
+    const novel = await createNovel(db, { title: "Covered" });
+    await setCover(db, novel.id, "one");
+    await setCover(db, novel.id, "two");
+    expect(await getCover(db, novel.id)).toBe("two");
+    expect((await getNovel(db, novel.id))!.coverUpdatedAt).toBeInstanceOf(Date);
+    await setCover(db, novel.id, null);
+    expect(await getCover(db, novel.id)).toBeNull();
+    expect((await getNovel(db, novel.id))!.coverUpdatedAt).toBeNull();
   });
 });

@@ -767,3 +767,33 @@ The pages needed a few styles that the file above does not have. They are in `ap
   - `.page-signin` and `.spine-row`, for the sign-in page and its row of small spines.
   - `dialog.panel` with `::backdrop`, so the delete confirmation can use the native `<dialog>` element. `margin: auto` keeps it centred despite Tailwind's reset.
   - `dialog.panel .row`, the spacing above the dialog's buttons.
+
+## Changed after phase 2: adding a novel
+
+At the owner's request, a novel and its chapters are added in two steps.
+
+- Outside a novel, the top bar button and the empty library say **Add novel** and open `/novels/new` (English title, Chinese title).
+- Inside a novel they say **Add chapter** and open `/add?novel=…`.
+- The Add a chapter page no longer creates novels.
+
+The reader also has **Previous** and **Next** at the end of a chapter, brought forward from phase 4. `.chapter-end` wraps on narrow phones.
+
+The reader bar also has **Fix or translate again**, a dialog to edit the Chinese and redo the chapter at either quality (brought forward from phase 4).
+
+A novel can have a cover picture, shown in place of its spine. It is chosen on **Add a novel** or the **Details** tab.
+
+A novel has an optional **Description**, shown on its page. The library has **Novel details** beside Continue reading.
+
+Visual polish (app.css section 13): panels are cards with a soft shadow, spines look like books, and an English title reads across the cover.
+
+The front page `/` is now a landing page with **Continue**. The library moved to `/library`.
+
+Colours follow the owner's palette (#1b2121, #1c434a, #057569, #6dab8c, #bbd7c8); sepia is unchanged. The landing page is split: pictures fanned like cards (`apps/web/public/landing`) beside the introduction.
+
+The landing page cards animate even when the device asks for reduced motion (owner's choice).
+
+The default theme (**Jade** in Settings) is the palette's dark teal, with one gradient behind every page. Sepia and Dark stay plain.
+
+In the Jade theme the top and bottom bars are the palette's mid jade and the landing step cards are mint. Faint original line art (cranes, moon, clouds, water, lotus, leaves) sits behind every page except the reader. The landing page has small stars that show around the pointer.
+
+Below the step cards the landing page features two novels, cover and description alternating sides. Descriptions are written in our own words. The background art scrolls with the page.

@@ -62,7 +62,7 @@ export async function getNovel(db: Database, id: string) {
 
 export async function createNovel(
   db: Database,
-  input: { title: string; originalTitle?: string | null; styleNotes?: string | null },
+  input: { title: string; originalTitle?: string | null; styleNotes?: string | null; description?: string | null },
 ) {
   const [row] = await db
     .insert(s.novels)
@@ -70,6 +70,7 @@ export async function createNovel(
       title: input.title,
       originalTitle: input.originalTitle || null,
       styleNotes: input.styleNotes || null,
+      description: input.description || null,
       sourceLang: "zh",
     })
     .returning();
@@ -79,12 +80,13 @@ export async function createNovel(
 export async function updateNovel(
   db: Database,
   id: string,
-  input: { title?: string; originalTitle?: string | null; styleNotes?: string | null },
+  input: { title?: string; originalTitle?: string | null; styleNotes?: string | null; description?: string | null },
 ) {
   const values: Partial<s.Novel> = {};
   if (input.title !== undefined) values.title = input.title;
   if (input.originalTitle !== undefined) values.originalTitle = input.originalTitle || null;
   if (input.styleNotes !== undefined) values.styleNotes = input.styleNotes || null;
+  if (input.description !== undefined) values.description = input.description || null;
   if (Object.keys(values).length === 0) return getNovel(db, id);
   const [row] = await db.update(s.novels).set(values).where(eq(s.novels.id, id)).returning();
   return row ?? null;
@@ -161,6 +163,20 @@ export async function getReaderChapter(db: Database, chapterId: string) {
   return { chapter, novel, translation };
 }
 
+/** The chapters before and after this one in reading order. */
+export async function getNeighbours(db: Database, novelId: string, chapterId: string) {
+  const rows = await db
+    .select({ id: s.chapters.id })
+    .from(s.chapters)
+    .where(eq(s.chapters.novelId, novelId))
+    .orderBy(asc(s.chapters.position));
+  const at = rows.findIndex((r) => r.id === chapterId);
+  return {
+    previousId: at > 0 ? rows[at - 1].id : null,
+    nextId: at >= 0 ? (rows[at + 1]?.id ?? null) : null,
+  };
+}
+
 export async function getTranslation(db: Database, id: string) {
   const [row] = await db.select().from(s.translations).where(eq(s.translations.id, id));
   return row ?? null;
@@ -176,6 +192,9 @@ export async function addPastedChapter(
 ): Promise<{ chapterId: string; translationId: string; existing: boolean }> {
   const rawHash = hashParagraphs(input.paragraphs);
   return db.transaction(async (tx) => {
+    // Lock the novel row first: two adds at once then run one after the other, so they cannot
+    // take the same position or both save the same text.
+    await tx.execute(sql`select 1 from novels where id = ${input.novelId} for update`);
     const [same] = await tx
       .select({ id: s.chapters.id })
       .from(s.chapters)
@@ -184,8 +203,6 @@ export async function addPastedChapter(
       const latest = (await latestTranslations(tx, [same.id])).get(same.id);
       if (latest) return { chapterId: same.id, translationId: latest.id, existing: true };
     }
-    // Lock the novel row so two adds at once cannot take the same position.
-    await tx.execute(sql`select 1 from novels where id = ${input.novelId} for update`);
     const [{ next }] = await tx
       .select({ next: sql<string>`coalesce(floor(max(${s.chapters.position})), 0) + 1` })
       .from(s.chapters)
@@ -267,4 +284,63 @@ export async function addSuggestedTerms(
       })),
     )
     .onConflictDoNothing();
+}
+
+/**
+ * Translate a chapter again, with its original text replaced by what the reader sent.
+ * A translation that has not started is reused; otherwise a new version is added, so
+ * earlier versions stay in the database. Returns null while the worker is on the chapter.
+ */
+export async function retranslate(
+  db: Database,
+  chapterId: string,
+  input: { title: string | null; paragraphs: Para[]; quality: Quality },
+): Promise<{ translationId: string } | null> {
+  return db.transaction(async (tx) => {
+    // Lock the chapter so two requests at once cannot both add a version.
+    await tx.execute(sql`select 1 from chapters where id = ${chapterId} for update`);
+    const latest = (await latestTranslations(tx, [chapterId])).get(chapterId);
+    if (latest && ["fetching", "translating", "checking"].includes(latest.status)) return null;
+    await tx
+      .update(s.chapters)
+      .set({ rawTitle: input.title, rawParagraphs: input.paragraphs, rawHash: hashParagraphs(input.paragraphs) })
+      .where(eq(s.chapters.id, chapterId));
+    if (latest?.status === "queued") {
+      await tx
+        .update(s.translations)
+        .set({ quality: input.quality, model: null, errorCode: null, paragraphs: [], title: null, warnings: [] })
+        .where(eq(s.translations.id, latest.id));
+      return { translationId: latest.id };
+    }
+    const [row] = await tx
+      .insert(s.translations)
+      .values({ chapterId, quality: input.quality, status: "queued", version: (latest?.version ?? 0) + 1 })
+      .returning({ id: s.translations.id });
+    return { translationId: row.id };
+  });
+}
+
+// ---- Covers ------------------------------------------------------------------
+
+/** Save a novel's cover (base64 JPEG), or remove it with null. */
+export async function setCover(db: Database, novelId: string, image: string | null) {
+  await db.transaction(async (tx) => {
+    if (image === null) {
+      await tx.delete(s.novelCovers).where(eq(s.novelCovers.novelId, novelId));
+    } else {
+      await tx
+        .insert(s.novelCovers)
+        .values({ novelId, imageBase64: image })
+        .onConflictDoUpdate({ target: s.novelCovers.novelId, set: { imageBase64: image } });
+    }
+    await tx
+      .update(s.novels)
+      .set({ coverUpdatedAt: image === null ? null : new Date() })
+      .where(eq(s.novels.id, novelId));
+  });
+}
+
+export async function getCover(db: Database, novelId: string) {
+  const [row] = await db.select().from(s.novelCovers).where(eq(s.novelCovers.novelId, novelId));
+  return row?.imageBase64 ?? null;
 }

@@ -13,7 +13,7 @@ export default function ErrorPage({ retry }: { error: Error; retry: () => void }
           <button type="button" className="btn btn-primary" onClick={() => retry()}>
             Try again
           </button>
-          <Link href="/" className="btn btn-quiet">
+          <Link href="/library" className="btn btn-quiet">
             Go to Library
           </Link>
         </div>
