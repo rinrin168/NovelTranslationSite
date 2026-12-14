@@ -1,10 +1,12 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { Meter } from "@/components/meter";
 import { Spine } from "@/components/spine";
 
-export type ShelfBook = { id: string; title: string; originalTitle: string | null; progress: string; cover: string | null };
+export type ShelfBook = { id: string; title: string; originalTitle: string | null; progress: string; percent: number | null; cover: string | null };
 
 /** A shelf of spines with title and progress. A search box appears once there are more than 12 novels. */
 export function Shelf({ books }: { books: ShelfBook[] }) {
@@ -40,15 +42,27 @@ export function Shelf({ books }: { books: ShelfBook[] }) {
         </div>
       ) : (
         <ul className="shelf">
-          {shown.map((b) => (
-            <li key={b.id}>
+          {shown.map((b, i) => (
+            <li key={b.id} style={{ "--i": i } as React.CSSProperties}>
               <Link href={`/novels/${b.id}`} className="book">
                 <Spine id={b.id} title={b.originalTitle || b.title} cover={b.cover} />
                 <strong>{b.title}</strong>
                 <span className="muted small">{b.progress}</span>
+                {b.percent != null && <Meter percent={b.percent} label={`${b.title}: ${b.progress}`} />}
               </Link>
             </li>
           ))}
+          {!q && (
+            <li style={{ "--i": shown.length } as React.CSSProperties}>
+              <Link href="/novels/new" className="book book-add">
+                <span className="add-tile">
+                  <Plus className="icon" aria-hidden />
+                </span>
+                <strong>Add a novel</strong>
+                <span className="muted small">Start another shelf</span>
+              </Link>
+            </li>
+          )}
         </ul>
       )}
     </div>

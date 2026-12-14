@@ -105,3 +105,15 @@ export type Novel = typeof novels.$inferSelect;
 export type Chapter = typeof chapters.$inferSelect;
 export type Translation = typeof translations.$inferSelect;
 export type GlossaryTerm = typeof glossaryTerms.$inferSelect;
+
+export const characters = pgTable("characters", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  novelId: uuid("novel_id")
+    .notNull()
+    .references(() => novels.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  background: text("background"),
+  imageBase64: text("image_base64"),
+  imageUpdatedAt: timestamp("image_updated_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});

@@ -152,3 +152,17 @@ export function pacificDay(now = new Date()): { start: Date; reset: Date } {
   else if (h === 1) reset = new Date(reset.getTime() - 3600 * 1000);
   return { start, reset };
 }
+
+/** A change to one glossary term, from Edit names or the Lore wiki. */
+export const UpdateTermBody = z
+  .object({
+    termId: z.uuid(),
+    englishTerm: z.string().trim().min(1, "Enter a name.").max(80).optional(),
+    notes: z.string().trim().max(500).optional(),
+  })
+  .refine((b) => b.englishTerm !== undefined || b.notes !== undefined, "Nothing to change.");
+
+export const CharacterBody = z.object({
+  name: z.string().trim().min(1, "Enter a name.").max(80),
+  background: z.string().trim().max(2000).optional(),
+});

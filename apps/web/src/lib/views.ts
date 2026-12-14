@@ -1,4 +1,5 @@
 // Shapes database rows into what the reader shows. Used by the reader page and its polling API.
+import type { GlossaryTerm } from "@nt/db";
 import "server-only";
 import type { Chapter, Translation } from "@nt/db";
 import { pacificDay } from "@nt/shared";
@@ -41,4 +42,10 @@ export async function translationView(
     resumesAt: waitingForReset ? pacificDay().reset.toISOString() : null,
     workerIdle,
   };
+}
+
+export type TermView = { id: string; source: string; english: string; kind: "character" | "title" | "term"; notes: string | null };
+
+export function termView(t: GlossaryTerm): TermView {
+  return { id: t.id, source: t.sourceTerm, english: t.englishTerm, kind: t.kind, notes: t.notes };
 }

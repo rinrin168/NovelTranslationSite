@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { addPastedChapter, createNovel, eq, getCover, getNeighbours, getNovel, setCover, getTranslation, retranslate, glossaryTerms, listNovels, schema, setLastRead, usageEvents, type Database } from "@nt/db";
+import { addPastedChapter, createCharacter, createNovel, deleteCharacter, deleteNovel, getCharacterImage, listCharacters, setCharacterImage, updateCharacter, eq, getCover, getNeighbours, getNovel, setCover, getTranslation, retranslate, glossaryTerms, listNovels, schema, setLastRead, usageEvents, type Database } from "@nt/db";
 import type { Para } from "@nt/shared";
 import type { Provider } from "@nt/translate";
 import { loadConfig } from "../src/config.ts";
@@ -220,5 +220,23 @@ describe("covers", () => {
     await setCover(db, novel.id, null);
     expect(await getCover(db, novel.id)).toBeNull();
     expect((await getNovel(db, novel.id))!.coverUpdatedAt).toBeNull();
+  });
+});
+
+describe("characters", () => {
+  it("adds, edits, pictures and removes a character", async () => {
+    const novel = await createNovel(db, { title: "Cast" });
+    const { id } = await createCharacter(db, novel.id, { name: "Li Luo", background: "Young master" });
+    expect(await updateCharacter(db, id, { name: "Li Luo", background: "" })).toBe(true);
+    await setCharacterImage(db, id, "picture");
+    const [row] = await listCharacters(db, novel.id);
+    expect(row).toMatchObject({ name: "Li Luo", background: null });
+    expect(row.imageUpdatedAt).toBeInstanceOf(Date);
+    expect(await getCharacterImage(db, id)).toBe("picture");
+    expect(await deleteCharacter(db, id)).toBe(true);
+    expect(await listCharacters(db, novel.id)).toEqual([]);
+    await createCharacter(db, novel.id, { name: "Gone with the novel" });
+    await deleteNovel(db, novel.id);
+    expect(await listCharacters(db, novel.id)).toEqual([]);
   });
 });

@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getNovel, listChapters } from "@nt/db";
+import { Meter } from "@/components/meter";
 import { Spine } from "@/components/spine";
 import { isUuid } from "@/lib/api";
 import { coverUrl } from "@/lib/cover";
 import { db } from "@/lib/server";
+import { Description } from "./description";
 import { Tabs } from "./tabs";
 
 /** Novel, at /novels/[id]. Main action: Continue chapter 48, or Start reading. */
@@ -19,28 +21,38 @@ export default async function NovelLayout(props: LayoutProps<"/novels/[id]">) {
   if (current) action = { href: `/read/${current.id}`, label: `Continue chapter ${current.position}` };
   else if (chapters[0]) action = { href: `/read/${chapters[0].id}`, label: "Start reading" };
 
+  const percent = current && chapters.length > 0 ? Math.round((current.position / chapters.length) * 100) : null;
+
   return (
-    <main className="page">
-      <div className="resume mb-12">
+    <main className="page novel">
+      <aside className="novel-side">
         <Spine id={novel.id} title={novel.originalTitle || novel.title} size="large" cover={coverUrl(novel)} />
-        <div className="resume-body">
-          <h1>{novel.title}</h1>
-          {novel.originalTitle && (
-            <p className="muted" lang="zh">
-              {novel.originalTitle}
-            </p>
-          )}
-          <p className="muted small">
-            {chapters.length === 0 ? "No chapters yet" : `${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}`}
+        <h1>{novel.title}</h1>
+        {novel.originalTitle && (
+          <p className="muted" lang="zh">
+            {novel.originalTitle}
           </p>
-          {novel.description && <p className="whitespace-pre-line">{novel.description}</p>}
-          <Link href={action.href} className="btn btn-primary">
-            {action.label}
-          </Link>
+        )}
+        <p className="muted small">
+          {chapters.length === 0 ? "No chapters yet" : `${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}`}
+        </p>
+        {percent != null && <Meter percent={percent} label={`${novel.title}: ${percent}% read`} />}
+        <Link href={action.href} className="btn btn-primary">
+          {action.label}
+        </Link>
+      </aside>
+      <div className="novel-main">
+        {novel.description && (
+          <section className="card novel-about" aria-labelledby="about-title">
+            <h2 id="about-title">About this story</h2>
+            <Description text={novel.description} />
+          </section>
+        )}
+        <div>
+          <Tabs novelId={id} />
+          {props.children}
         </div>
       </div>
-      <Tabs novelId={id} />
-      {props.children}
     </main>
   );
 }

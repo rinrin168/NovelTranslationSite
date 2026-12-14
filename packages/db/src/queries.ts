@@ -264,11 +264,29 @@ export async function listGlossary(db: Database, novelId: string) {
   return db.select().from(s.glossaryTerms).where(eq(s.glossaryTerms.novelId, novelId));
 }
 
+/** Change one term of a novel. A name you chose yourself counts as confirmed. */
+export async function updateGlossaryTerm(
+  db: Database,
+  novelId: string,
+  termId: string,
+  changes: { englishTerm?: string; notes?: string },
+) {
+  const [term] = await db
+    .update(s.glossaryTerms)
+    .set({
+      ...(changes.englishTerm !== undefined ? { englishTerm: changes.englishTerm, confirmed: true } : {}),
+      ...(changes.notes !== undefined ? { notes: changes.notes || null } : {}),
+    })
+    .where(and(eq(s.glossaryTerms.id, termId), eq(s.glossaryTerms.novelId, novelId)))
+    .returning();
+  return term ?? null;
+}
+
 /** Add suggested terms. A term that already exists, confirmed or not, is never overwritten. */
 export async function addSuggestedTerms(
   db: Database,
   novelId: string,
-  terms: { source: string; english: string; kind: "character" | "title" | "term"; gender: "male" | "female" | "other" | "unknown" }[],
+  terms: { source: string; english: string; kind: "character" | "title" | "term"; gender: "male" | "female" | "other" | "unknown"; note?: string }[],
 ) {
   if (terms.length === 0) return;
   await db
@@ -280,6 +298,7 @@ export async function addSuggestedTerms(
         englishTerm: t.english,
         kind: t.kind,
         gender: t.kind === "character" ? t.gender : null,
+        notes: t.note?.trim() || null,
         confirmed: false,
       })),
     )
@@ -343,4 +362,52 @@ export async function setCover(db: Database, novelId: string, image: string | nu
 export async function getCover(db: Database, novelId: string) {
   const [row] = await db.select().from(s.novelCovers).where(eq(s.novelCovers.novelId, novelId));
   return row?.imageBase64 ?? null;
+}
+
+// ---- Characters --------------------------------------------------------------
+
+/** A novel's characters, oldest first, without the picture data. */
+export async function listCharacters(db: Database, novelId: string) {
+  const c = s.characters;
+  return db
+    .select({ id: c.id, name: c.name, background: c.background, imageUpdatedAt: c.imageUpdatedAt })
+    .from(c)
+    .where(eq(c.novelId, novelId))
+    .orderBy(asc(c.createdAt));
+}
+
+export async function createCharacter(db: Database, novelId: string, data: { name: string; background?: string }) {
+  const [row] = await db
+    .insert(s.characters)
+    .values({ novelId, name: data.name, background: data.background || null })
+    .returning({ id: s.characters.id });
+  return row;
+}
+
+export async function updateCharacter(db: Database, id: string, data: { name: string; background?: string }) {
+  const [row] = await db
+    .update(s.characters)
+    .set({ name: data.name, background: data.background || null })
+    .where(eq(s.characters.id, id))
+    .returning({ id: s.characters.id });
+  return Boolean(row);
+}
+
+export async function deleteCharacter(db: Database, id: string) {
+  const [row] = await db.delete(s.characters).where(eq(s.characters.id, id)).returning({ id: s.characters.id });
+  return Boolean(row);
+}
+
+export async function setCharacterImage(db: Database, id: string, image: string) {
+  const [row] = await db
+    .update(s.characters)
+    .set({ imageBase64: image, imageUpdatedAt: new Date() })
+    .where(eq(s.characters.id, id))
+    .returning({ id: s.characters.id });
+  return Boolean(row);
+}
+
+export async function getCharacterImage(db: Database, id: string) {
+  const [row] = await db.select({ image: s.characters.imageBase64 }).from(s.characters).where(eq(s.characters.id, id));
+  return row?.image ?? null;
 }

@@ -797,3 +797,13 @@ The default theme (**Jade** in Settings) is the palette's dark teal, with one gr
 In the Jade theme the top and bottom bars are the palette's mid jade and the landing step cards are mint. Faint original line art (cranes, moon, clouds, water, lotus, leaves) sits behind every page except the reader. The landing page has small stars that show around the pointer.
 
 Below the step cards the landing page features two novels, cover and description alternating sides. Descriptions are written in our own words. The background art scrolls with the page.
+
+Library: a heading with novel and chapter counts, a feature panel for the novel in progress (cover, progress bar, Continue reading), and a shelf of tiles that rise in one after another, lift and tilt when pointed at, show progress bars, and end with an Add a novel tile. These tiles animate even with reduced motion, like the landing cards.
+
+Novel page: cover, title, progress and the main button in a left column that stays in view; a description (first six lines, then Read more) and the Chapters and Details tabs on the right. It stacks on narrow screens.
+
+Reader tools: a breadcrumb and a toolbar with Display (typeface, size, width, line height, paragraph gap, alignment, name highlighting; kept on this device), Chapters (filter, order, current chapter), Edit names (find and replace on this device; also renames the matching glossary term so new chapters use it) and Lore wiki (the novel's glossary with editable descriptions). Covers do not float.
+
+Novel page: a Characters section (table `characters`, migration 0004) with portrait, name and background; add, edit and remove in a dialog.
+
+Characters is a tab beside Details, not a section above the tabs.

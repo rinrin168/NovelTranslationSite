@@ -40,14 +40,16 @@ async function toJpeg(file: File): Promise<Blob> {
   return blob;
 }
 
-/** Returns a message to show, or null when saved. */
-export async function uploadCover(novelId: string, file: File): Promise<string | null> {
+/** Shrink a picture and send it. Returns a message to show, or null when saved. */
+export async function uploadPicture(url: string, file: File): Promise<string | null> {
   const jpeg = await toJpeg(file).catch(() => null);
   if (!jpeg) return "That file couldn't be read. Save it as a JPG or PNG and choose that.";
-  const res = await fetch(`/api/novels/${novelId}/cover`, {
+  const res = await fetch(url, {
     method: "PUT",
     headers: { "Content-Type": "image/jpeg" },
     body: jpeg,
   }).catch(() => null);
-  return res?.ok ? null : "The cover wasn't saved. Check your connection and try again.";
+  return res?.ok ? null : "The picture wasn't saved. Check your connection and try again.";
 }
+
+export const uploadCover = (novelId: string, file: File) => uploadPicture(`/api/novels/${novelId}/cover`, file);

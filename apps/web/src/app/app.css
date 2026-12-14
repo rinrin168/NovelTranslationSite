@@ -201,7 +201,7 @@
   /* 7. Library */
   .resume { display: flex; gap: var(--space-8); align-items: center; }
   .resume-body { display: grid; flex: 1; gap: var(--space-3); justify-items: start; min-width: 0; }
-  .resume-body h1 { font-size: var(--text-display); }
+  .resume-body h1, .resume-body h2 { font-size: var(--text-display); }
   .resume-body .btn { margin-top: var(--space-2); }
   .excerpt { font-family: var(--font-read); font-size: 1.0625rem; line-height: 1.65; max-width: 34em; }
   .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: var(--space-8) var(--space-6); }
@@ -267,7 +267,7 @@
     .bottombar a { flex: 1; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 60px; color: var(--muted); font-size: var(--text-small); font-weight: 600; text-decoration: none; }
     .bottombar a[aria-current="page"] { color: var(--accent); }
     .resume { gap: var(--space-4); align-items: start; }
-    .resume-body h1 { font-size: var(--text-title); }
+    .resume-body h1, .resume-body h2 { font-size: var(--text-title); }
     .resume .spine { width: 104px; height: 156px; padding: var(--space-4) var(--space-2); }
     .resume .spine span { font-size: 1.25rem; }
     .resume .spine-long span { font-size: 0.9375rem; }
@@ -360,6 +360,158 @@
   .decor-lotus { left: -20px; bottom: 0; width: min(380px, 65vw); }
   .decor-leaves { right: 12px; bottom: 14%; width: min(150px, 22vw); }
 
+  /* 16. Library: a welcome, a feature panel for the novel in progress, and tiles for the shelf. */
+  .library { display: grid; max-width: 1120px; grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "reading head" "reading shelf"; gap: var(--space-6) var(--space-12); align-content: start; }
+  .library:not(:has(.resume)) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "shelf"; }
+  .library-head { grid-area: head; }
+  .library > section:not(.resume) { grid-area: shelf; margin: 0; }
+  .library .resume { grid-area: reading; align-self: start; flex-direction: column; align-items: center; text-align: center; gap: var(--space-4); padding: var(--space-6); }
+  .library .resume-body { justify-items: center; width: 100%; }
+  .library .resume-body .row { justify-content: center; }
+  .library .resume-body h2 { font-size: var(--text-title); }
+  .library .shelf { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--space-4); }
+  .library .shelf .spine { width: 100%; height: auto; aspect-ratio: 2 / 3; }
+  .library-head { display: grid; gap: var(--space-1); }
+  .library-head h1 { font: 700 var(--text-display) / 1.1 var(--font-read); }
+  .kicker { font-size: var(--text-small); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  .library .resume { position: relative; overflow: hidden; }
+  .library .resume .spine { width: 140px; height: 210px; flex: none; box-shadow: var(--shadow-float); transition: transform 700ms cubic-bezier(0.25, 0.8, 0.25, 1); }
+  .library .resume:hover .spine { transform: translateY(calc(-1 * var(--space-2))) rotate(-2deg); }
+  .library .resume .spine span { font-size: 2rem; }
+  .meter { display: block; width: 100%; max-width: 320px; height: 6px; border-radius: 999px; background: var(--sunken); overflow: hidden; }
+  .meter > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width 900ms cubic-bezier(0.25, 0.8, 0.25, 1); }
+  /* Arriving: heading, then the panel, then the tiles one by one.. */
+  .library-head, .library .resume, .shelf li { animation: rise 1100ms cubic-bezier(0.25, 0.8, 0.25, 1) both; }
+  .library .resume { animation-delay: 250ms; }
+  .shelf li { animation-delay: calc(600ms + var(--i, 0) * 180ms); }
+  .book { padding: var(--space-3); border: 1px solid transparent; border-radius: var(--radius-panel); transition: background 400ms ease-out, border-color 400ms ease-out; }
+  .book:hover, .book:focus-visible { background: var(--surface); border-color: var(--line); }
+  .book .spine { box-shadow: var(--shadow-book); transition: transform 700ms cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 700ms ease-out; }
+  .book:hover .spine { transform: translateY(calc(-1 * var(--space-2))) rotate(-2deg) scale(1.03); box-shadow: var(--shadow-float); }
+  .book .meter { height: 4px; }
+  .add-tile { display: grid; place-items: center; aspect-ratio: 2 / 3; border: 2px dashed var(--line-strong); border-radius: var(--radius-spine); color: var(--accent); transition: background 400ms ease-out, transform 700ms cubic-bezier(0.25, 0.8, 0.25, 1); }
+  .add-tile .icon { width: 36px; height: 36px; }
+  .book-add:hover .add-tile { background: var(--accent-soft); transform: translateY(calc(-1 * var(--space-2))); }
+  :root:not([data-theme="sepia"], [data-theme="dark"]) .library .resume { background: linear-gradient(135deg, rgb(187 215 200 / 0.14), rgb(5 117 105 / 0.28)); border-color: rgb(187 215 200 / 0.35); }
+  @media (max-width: 639px) {
+    .library .resume .spine { width: 148px; height: 222px; }
+    .library .resume .spine span { font-size: 1.5rem; }
+    .library .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .library-head h1 { font-size: var(--text-title); }
+  }
+
+  @media (max-width: 859px) {
+    .library, .library:not(:has(.resume)) { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "head" "reading" "shelf"; }
+  }
+
+  /* 17. Novel page: the book and its button on the left; story and chapters on the right. */
+  .novel { display: grid; max-width: 1120px; grid-template-columns: 300px minmax(0, 1fr); gap: var(--space-12); align-items: start; }
+  .novel-side { position: sticky; top: var(--space-6); display: grid; justify-items: center; gap: var(--space-3); text-align: center; padding: var(--space-6); border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--surface); box-shadow: var(--shadow-card); animation: rise 1100ms cubic-bezier(0.25, 0.8, 0.25, 1) both; }
+  .novel-side h1 { font: 700 var(--text-title) / 1.2 var(--font-read); }
+  .novel-side .spine { width: 180px; height: 270px; box-shadow: var(--shadow-float); }
+  .novel-side .btn { width: 100%; justify-content: center; margin-top: var(--space-2); }
+  .novel-main { display: grid; gap: var(--space-8); min-width: 0; animation: rise 1100ms cubic-bezier(0.25, 0.8, 0.25, 1) 250ms both; }
+  .novel-about { display: grid; gap: var(--space-3); justify-items: start; }
+  .novel-about p { max-width: 40em; }
+  .clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+  :root:not([data-theme="sepia"], [data-theme="dark"]) .novel-side { background: linear-gradient(160deg, rgb(187 215 200 / 0.14), rgb(5 117 105 / 0.28)); border-color: rgb(187 215 200 / 0.35); }
+  @media (max-width: 859px) {
+    .novel { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+    .novel-side { position: static; }
+    .novel-side .spine { width: 148px; height: 222px; }
+  }
+
+  /* 18. Open layout: no boxes on the library and novel pages, so the background art shows through. */
+  :is(.novel-side, .novel-about, .library .resume, .novel .list), :root:not([data-theme="sepia"], [data-theme="dark"]) :is(.novel-side, .library .resume) { background: transparent; border-color: transparent; box-shadow: none; }
+  .novel-about { padding-block: 0; padding-inline: 0; }
+  .novel-about p { max-width: 34em; }
+  .novel .list { border-radius: 0; border-top-color: var(--line); border-bottom-color: var(--line); }
+  /* A soft shadow keeps words readable where a line of art passes behind them. */
+  :root:not([data-theme="sepia"]) :is(.novel, .library) { text-shadow: 0 1px 3px rgb(10 20 20 / 0.55); }
+  :root:not([data-theme="sepia"]) :is(.novel, .library) .btn-primary { text-shadow: none; }
+
+  /* 19. Scroll bars: a slim rounded thumb in the theme's colours, on the page and in text boxes. */
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track { background: var(--sunken); }
+  ::-webkit-scrollbar-thumb { min-height: 48px; border: 3px solid transparent; border-radius: 999px; background: var(--frost) content-box; }
+  ::-webkit-scrollbar-thumb:hover { border-width: 2px; background-color: var(--mint); }
+  ::-webkit-scrollbar-corner, ::-webkit-resizer { background: transparent; }
+  textarea::-webkit-scrollbar-track { background: transparent; margin-block: var(--space-1); }
+  [data-theme="sepia"] ::-webkit-scrollbar-thumb, [data-theme="sepia"]::-webkit-scrollbar-thumb { background-color: var(--line-strong); }
+  /* Firefox has no thumb styling, only colours and width. */
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: var(--frost) var(--sunken); }
+  }
+
+  /* 20. Reader tools: breadcrumb, toolbar, their dialogs, and names you can tap. */
+  .chapter { font-family: var(--reader-font, var(--font-read)); }
+  .chapter h1 { text-align: center; }
+  .chapter .para + .para { margin-top: var(--reader-gap, 1em); }
+  .crumbs, .reader-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); font: 400 var(--text-small) / 1.5 var(--font-ui); text-align: center; }
+  .crumbs { margin-bottom: var(--space-4); color: var(--muted); }
+  .crumbs a { color: inherit; }
+  .reader-tools { margin-bottom: var(--space-8); font-size: var(--text-body); }
+  .chapter-end + .reader-tools { margin: var(--space-8) 0 0; }
+  .name-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted var(--accent); text-underline-offset: 4px; }
+  dialog.tool { margin: auto; width: min(680px, calc(100vw - 2 * var(--space-4))); max-height: min(760px, calc(100dvh - 2 * var(--space-4))); padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius-panel); background: var(--bg); color: var(--ink); box-shadow: var(--shadow-float); overflow: hidden; }
+  dialog.tool[open] { display: flex; flex-direction: column; }
+  dialog.tool::backdrop { background: rgb(10 20 18 / 0.6); backdrop-filter: blur(3px); }
+  .tool-head, .tool-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-6); }
+  .tool-head { border-bottom: 1px solid var(--line); }
+  .tool-head h2 { flex: 1; }
+  .tool-foot { justify-content: flex-end; border-top: 1px solid var(--line); }
+  .tool-body { display: grid; gap: var(--space-4); align-content: start; min-height: 0; overflow-y: auto; padding: var(--space-4) var(--space-6) var(--space-6); }
+  .tool-row { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: var(--space-4); align-items: center; }
+  .tool-row > .segmented, .tool-row > .switch { justify-self: start; }
+  .stepper { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+  .stepper .btn { border: 1px solid var(--line-strong); border-radius: 999px; }
+  .tool-search { position: relative; }
+  .tool-search .icon { position: absolute; left: var(--space-3); top: 50%; translate: 0 -50%; color: var(--muted); }
+  .tool-search .input { width: 100%; padding-left: var(--space-12); }
+  .tool-empty { text-align: center; padding: var(--space-6) 0; }
+  .pill { padding: 2px var(--space-3); border: 1px solid var(--line-strong); border-radius: 999px; font-size: var(--text-small); white-space: nowrap; }
+  .toc a { display: flex; align-items: center; gap: var(--space-4); min-height: 48px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); color: inherit; text-decoration: none; }
+  .toc a > span:nth-child(2) { flex: 1; min-width: 0; }
+  .toc a:hover { background: var(--accent-soft); }
+  .toc a[aria-current] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); font-weight: 700; }
+  .name-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: var(--space-2); }
+  .name-form .input { min-width: 0; }
+  .wiki { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-3); margin-top: var(--space-2); }
+  .wiki-card { display: grid; gap: var(--space-2); align-content: start; justify-items: start; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--surface); }
+  .wiki-card textarea { width: 100%; min-height: 96px; }
+  .wiki-name { display: flex; justify-content: space-between; gap: var(--space-3); width: 100%; }
+  .wiki-name span { font-family: var(--font-zh); color: var(--accent); }
+  @media (max-width: 639px) {
+    .tool-row { grid-template-columns: 1fr; gap: var(--space-2); }
+    .name-form { grid-template-columns: 1fr auto; }
+    .name-form .input { grid-column: 1; }
+    .name-form .btn { grid-column: 2; grid-row: 1 / 3; }
+  }
+
+  /* 21. Characters: a gallery of portraits with names and a line or two of background. */
+  .characters { display: grid; gap: var(--space-4); }
+  .characters-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+  .cast { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: var(--space-4); }
+  .person { display: grid; gap: var(--space-2); align-content: start; width: 100%; height: 100%; padding: var(--space-2); border: 1px solid transparent; border-radius: var(--radius-panel); background: none; color: inherit; font: inherit; text-align: center; cursor: pointer; transition: background 300ms ease-out, border-color 300ms ease-out; }
+  .person:hover, .person:focus-visible { background: var(--surface); border-color: var(--line); }
+  .person .muted { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .portrait { display: grid; place-items: center; width: 100%; aspect-ratio: 2 / 3; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--sunken); color: var(--muted); overflow: hidden; }
+  .portrait img { width: 100%; height: 100%; object-fit: cover; }
+  .portrait .icon { width: 40px; height: 40px; }
+  dialog.tool.tool-wide { width: min(920px, calc(100vw - 2 * var(--space-4))); height: min(680px, calc(100dvh - 2 * var(--space-4))); }
+  .tool-wide .tool-body { flex: 1; padding: var(--space-6); }
+  .person-detail { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--space-8, var(--space-6)); align-items: start; }
+  .person-side { position: sticky; top: 0; display: grid; gap: var(--space-3); }
+  .person-text { display: grid; gap: var(--space-6); max-width: 62ch; line-height: 1.75; }
+  .person-text section { display: grid; gap: var(--space-3); }
+  .person-text section + section { border-top: 1px solid var(--line); padding-top: var(--space-6); }
+  .person-text h3 { color: var(--muted); }
+  .tool-body .stack textarea { min-height: 140px; }
+  @media (max-width: 639px) {
+    .person-detail { grid-template-columns: 1fr; }
+    .person-side { position: static; justify-self: center; width: 200px; }
+  }
+
   /* The art belongs to the page and scrolls with it, so content never slides across a stuck picture. */
   body { position: relative; }
   html { scroll-behavior: smooth; }
@@ -410,7 +562,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     /* The landing page cards always animate, at the owner's request. Everything else stays still. */
-    *:not(.fan-card, .fan-card img, .sky, .star, .decor, .decor *), *::after { transition: none !important; animation: none !important; }
+    *:not(.fan-card, .fan-card img, .sky, .star, .decor, .decor *, .shelf li, .book, .book *, .resume, .resume .spine, .library-head, .novel-side, .novel-side .spine, .novel-main), *::after { transition: none !important; animation: none !important; }
   }
 }
 
@@ -423,5 +575,8 @@
 @keyframes drift { from { transform: translateX(0); } to { transform: translateX(34px); } }
 @keyframes wave { from { transform: translate(-14px, -6px) scaleY(0.92); } to { transform: translate(14px, 8px) scaleY(1.12); } }
 @keyframes sway { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
+
+
+@keyframes rise { from { opacity: 0; transform: translateY(var(--space-12)); } to { opacity: 1; transform: none; } }
 
 @keyframes turn { to { transform: rotate(360deg); } }

@@ -9,6 +9,7 @@ export function Tabs({ novelId }: { novelId: string }) {
   const tabs = [
     { href: `/novels/${novelId}`, label: "Chapters" },
     { href: `/novels/${novelId}/details`, label: "Details" },
+    { href: `/novels/${novelId}/characters`, label: "Characters" },
   ];
   return (
     <nav className="tabs" aria-label="Novel">

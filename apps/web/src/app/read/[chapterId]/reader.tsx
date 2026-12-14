@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Info, Languages, TriangleAlert, WifiOff } from "lucide-react";
+import { ArrowLeft, Info, Languages, List, Pencil, SlidersHorizontal, TriangleAlert, Users, WifiOff } from "lucide-react";
 import { LIMITS, type Para } from "@nt/shared";
 import { ChapterStatus } from "@/components/chapter-status";
 import { formatTime } from "@/components/states";
 import { SHOW_CHINESE, useStoredFlag } from "@/lib/prefs";
-import type { TranslationView } from "@/lib/views";
+import { anyOf, renameWith, TYPEFACES, useDisplay, useNameRules } from "@/lib/reader-tools";
+import type { TermView, TranslationView } from "@/lib/views";
 import { ChapterOptions } from "./chapter-options";
+import { ChaptersDialog, DisplayDialog, NamesDialog, WikiDialog, type ChapterLink } from "./tools";
 
 type Props = {
   chapterId: string;
@@ -20,12 +22,27 @@ type Props = {
   previousId: string | null;
   nextId: string | null;
   initial: TranslationView | null;
+  chapters: ChapterLink[];
+  terms: TermView[];
 };
+
+type Panel = "display" | "chapters" | "names" | "wiki";
+const TOOLS = [
+  ["display", "Display", SlidersHorizontal],
+  ["chapters", "Chapters", List],
+  ["names", "Edit names", Pencil],
+  ["wiki", "Lore wiki", Users],
+] as const;
 
 const WORKING = new Set(["queued", "fetching", "translating", "checking"]);
 
-export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, previousId, nextId, initial }: Props) {
+export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, previousId, nextId, initial, chapters, terms: initialTerms }: Props) {
   const [view, setView] = useState(initial);
+  const [terms, setTerms] = useState(initialTerms);
+  const [open, setOpen] = useState<Panel | null>(null);
+  const [lookUp, setLookUp] = useState("");
+  const [display, saveDisplay] = useDisplay();
+  const [rules, saveRules] = useNameRules(novel.id);
   const [offline, setOffline] = useState(false);
   const [showChinese, setShowChinese] = useStoredFlag(SHOW_CHINESE, false);
   const [announcement, setAnnouncement] = useState("");
@@ -47,6 +64,11 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, p
         if (next.done > view.done) setAnnouncement(`Part ${next.done} of ${next.total} translated.`);
         if (next.status === "done" && view.status !== "done") setAnnouncement("Chapter translated.");
         setView(next);
+        // A finished translation may have brought new names with it.
+        if (next.status === "done") {
+          const found = await fetch(`/api/novels/${novel.id}/glossary`, { cache: "no-store" });
+          if (found.ok) setTerms(await found.json());
+        }
       } catch {
         if (!stopped) {
           setOffline(true);
@@ -58,7 +80,7 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, p
       stopped = true;
       clearTimeout(timer);
     };
-  }, [view, working]);
+  }, [view, working, novel.id]);
 
   // Paragraphs arrive in order, so show the English up to the first one not done yet.
   const english = new Map(view?.paragraphs.map((p) => [p.id, p.text]));
@@ -68,8 +90,56 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, p
     if (text === undefined) break;
     shown.push({ para: p, text });
   }
-  const heading = view?.title ?? rawTitle;
+  const rename = renameWith(rules);
+  const heading = view?.title ? rename(view.title) : rawTitle;
   const headingIsChinese = !view?.title && Boolean(rawTitle);
+
+  const characters = terms.filter((t) => t.kind === "character").map((t) => rename(t.english));
+  const names = display.highlight ? anyOf(characters) : null;
+
+  function show(panel: Panel, search = "") {
+    setLookUp(search);
+    setOpen(panel);
+  }
+
+  /** The paragraph with your name changes applied, and character names that open the wiki. */
+  function words(text: string) {
+    const renamed = rename(text);
+    if (!names) return renamed;
+    // Splitting on a captured group puts the names at the odd places.
+    return renamed.split(names).map((piece, i) =>
+      i % 2 === 0 ? (
+        piece
+      ) : (
+        <button key={i} type="button" className="name-link" onClick={() => show("wiki", piece)}>
+          {piece}
+        </button>
+      ),
+    );
+  }
+
+  const tools = (
+    <div className="reader-tools">
+      {TOOLS.map(([panel, label, Icon]) => (
+        <button key={panel} type="button" className="btn btn-secondary" onClick={() => show(panel)}>
+          <Icon className="icon" aria-hidden />
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const style = {
+    "--reader-size": `${display.size}px`,
+    "--reader-width": `${display.width}px`,
+    "--reader-leading": display.leading,
+    "--reader-gap": `${display.gap}em`,
+    "--reader-font": TYPEFACES[display.typeface]?.stack,
+    textAlign: display.align,
+  } as React.CSSProperties;
+
+  const replaceTerm = (term: TermView) => setTerms((all) => all.map((t) => (t.id === term.id ? term : t)));
+  const close = () => setOpen(null);
 
   return (
     <div className="reader">
@@ -99,19 +169,27 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, p
         </div>
       </header>
 
-      <article className="chapter">
+      <article className="chapter" style={style}>
+        <nav className="crumbs" aria-label="Breadcrumb">
+          <Link href="/library">Library</Link>
+          <span aria-hidden="true">/</span>
+          <Link href={`/novels/${novel.id}`}>{novel.title}</Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">Chapter {position}</span>
+        </nav>
         <h1>
           {position}. <span lang={headingIsChinese ? "zh" : undefined}>{heading ?? `Chapter ${position}`}</span>
         </h1>
+        {tools}
         {showChinese && view?.title && rawTitle && (
-          <p className="original -mt-4 mb-8" lang="zh">
+          <p className="original mb-8" lang="zh">
             {rawTitle}
           </p>
         )}
 
         {shown.map(({ para, text }) => (
-          <div key={para.id} className="mt-[1em] first-of-type:mt-0">
-            <p>{text}</p>
+          <div key={para.id} className="para">
+            <p>{words(text)}</p>
             {showChinese && (
               <p className="original" lang="zh">
                 {para.text}
@@ -182,7 +260,21 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, p
             </Link>
           )}
         </nav>
+        {shown.length > 6 && tools}
       </article>
+
+      {open === "display" && <DisplayDialog current={display} onSave={saveDisplay} onClose={close} />}
+      {open === "chapters" && (
+        <ChaptersDialog
+          chapters={chapters.map((c) => ({ ...c, title: c.title && rename(c.title) }))}
+          currentId={chapterId}
+          onClose={close}
+        />
+      )}
+      {open === "names" && (
+        <NamesDialog novelId={novel.id} rules={rules} terms={terms} onRules={saveRules} onTerm={replaceTerm} onClose={close} />
+      )}
+      {open === "wiki" && <WikiDialog novelId={novel.id} terms={terms} start={lookUp} onTerm={replaceTerm} onClose={close} />}
     </div>
   );
 }
