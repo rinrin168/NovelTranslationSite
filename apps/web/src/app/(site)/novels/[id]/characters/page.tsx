@@ -20,6 +20,7 @@ export default async function CharactersTab(props: PageProps<"/novels/[id]/chara
       }))}
       // Names already met while translating, offered as you type.
       suggestions={terms.filter((t) => t.kind === "character").map((t) => t.englishTerm)}
+      fromWiki={terms.filter((t) => t.kind === "character").map((t) => ({ name: t.englishTerm, background: t.notes ?? "" }))}
     />
   );
 }

@@ -1,8 +1,8 @@
 // Queries shared by the website and the worker.
 import { createHash } from "node:crypto";
-import { and, asc, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import type { PgDatabase } from "drizzle-orm/pg-core";
-import type { Para, Quality } from "@nt/shared";
+import { cleanChapterTitle, type Para, type Quality, type TermKind } from "@nt/shared";
 import * as s from "./schema.ts";
 
 // Any Drizzle Postgres database with this schema (postgres-js in production, PGlite in tests).
@@ -188,7 +188,7 @@ export async function getTranslation(db: Database, id: string) {
  */
 export async function addPastedChapter(
   db: Database,
-  input: { novelId: string; title: string | null; paragraphs: Para[]; quality: Quality; sourceUrl?: string | null },
+  input: { novelId: string; title: string | null; paragraphs: Para[]; quality: Quality; sourceUrl?: string | null; nextUrl?: string | null },
 ): Promise<{ chapterId: string; translationId: string; existing: boolean }> {
   const rawHash = hashParagraphs(input.paragraphs);
   return db.transaction(async (tx) => {
@@ -198,7 +198,15 @@ export async function addPastedChapter(
     const [same] = await tx
       .select({ id: s.chapters.id })
       .from(s.chapters)
-      .where(and(eq(s.chapters.novelId, input.novelId), eq(s.chapters.rawHash, rawHash)));
+      .where(
+        and(
+          eq(s.chapters.novelId, input.novelId),
+          // The same text, or the same link: each link is saved once in a novel.
+          input.sourceUrl
+            ? or(eq(s.chapters.rawHash, rawHash), eq(s.chapters.sourceUrl, input.sourceUrl))
+            : eq(s.chapters.rawHash, rawHash),
+        ),
+      );
     if (same) {
       const latest = (await latestTranslations(tx, [same.id])).get(same.id);
       if (latest) return { chapterId: same.id, translationId: latest.id, existing: true };
@@ -212,10 +220,11 @@ export async function addPastedChapter(
       .values({
         novelId: input.novelId,
         position: String(next),
-        rawTitle: input.title,
+        rawTitle: cleanChapterTitle(input.title),
         rawParagraphs: input.paragraphs,
         rawHash,
         sourceUrl: input.sourceUrl ?? null,
+        nextUrl: input.nextUrl ?? null,
       })
       .returning({ id: s.chapters.id });
     const [translation] = await tx
@@ -224,6 +233,14 @@ export async function addPastedChapter(
       .returning({ id: s.translations.id });
     return { chapterId: chapter.id, translationId: translation.id, existing: false };
   });
+}
+
+export async function findChapterByUrl(db: Database, novelId: string, url: string) {
+  const [row] = await db
+    .select({ id: s.chapters.id })
+    .from(s.chapters)
+    .where(and(eq(s.chapters.novelId, novelId), eq(s.chapters.sourceUrl, url)));
+  return row?.id ?? null;
 }
 
 export async function setLastRead(db: Database, novelId: string, chapterId: string) {
@@ -258,7 +275,7 @@ export async function recentFailures(db: Database, limit = 5) {
     .limit(limit);
 }
 
-// ---- Glossary (used by the worker in phase 2; the glossary page comes in phase 4) ----
+// ---- Glossary ----------------------------------------------------------------
 
 export async function listGlossary(db: Database, novelId: string) {
   return db.select().from(s.glossaryTerms).where(eq(s.glossaryTerms.novelId, novelId));
@@ -269,12 +286,30 @@ export async function updateGlossaryTerm(
   db: Database,
   novelId: string,
   termId: string,
-  changes: { englishTerm?: string; notes?: string },
+  changes: {
+    englishTerm?: string;
+    kind?: TermKind;
+    gender?: "male" | "female" | "other" | "unknown" | null;
+    notes?: string;
+    confirmed?: boolean;
+  },
 ) {
+  // Notes you wrote replace the chapter-by-chapter descriptions.
+  if (changes.notes !== undefined) {
+    await db.delete(s.loreHistory).where(
+      inArray(
+        s.loreHistory.termId,
+        db.select({ id: s.glossaryTerms.id }).from(s.glossaryTerms).where(and(eq(s.glossaryTerms.id, termId), eq(s.glossaryTerms.novelId, novelId))),
+      ),
+    );
+  }
   const [term] = await db
     .update(s.glossaryTerms)
     .set({
       ...(changes.englishTerm !== undefined ? { englishTerm: changes.englishTerm, confirmed: true } : {}),
+      ...(changes.kind !== undefined ? { kind: changes.kind } : {}),
+      ...(changes.gender !== undefined ? { gender: changes.gender } : {}),
+      ...(changes.confirmed !== undefined ? { confirmed: changes.confirmed } : {}),
       ...(changes.notes !== undefined ? { notes: changes.notes || null } : {}),
     })
     .where(and(eq(s.glossaryTerms.id, termId), eq(s.glossaryTerms.novelId, novelId)))
@@ -282,11 +317,48 @@ export async function updateGlossaryTerm(
   return term ?? null;
 }
 
+/** Add a term you typed. Returns null when the Chinese is already listed. */
+export async function createTerm(
+  db: Database,
+  novelId: string,
+  term: { sourceTerm: string; englishTerm: string; kind: TermKind; gender: "male" | "female" | "other" | "unknown" | null; notes: string },
+) {
+  const [row] = await db
+    .insert(s.glossaryTerms)
+    .values({ ...term, novelId, notes: term.notes || null, confirmed: true })
+    .onConflictDoNothing()
+    .returning();
+  return row ?? null;
+}
+
+/** Terms from a file replace what is listed for the same Chinese. Notes are kept. */
+export async function importTerms(
+  db: Database,
+  novelId: string,
+  terms: { source: string; english: string; kind: TermKind; gender: "male" | "female" | "other" | "unknown" | null }[],
+) {
+  if (terms.length === 0) return;
+  await db
+    .insert(s.glossaryTerms)
+    .values(terms.map((t) => ({ novelId, sourceTerm: t.source, englishTerm: t.english, kind: t.kind, gender: t.gender, confirmed: true })))
+    .onConflictDoUpdate({
+      target: [s.glossaryTerms.novelId, s.glossaryTerms.sourceTerm],
+      set: { englishTerm: sql`excluded.english_term`, kind: sql`excluded.kind`, gender: sql`excluded.gender`, confirmed: true },
+    });
+}
+
+export async function deleteTerm(db: Database, id: string) {
+  const [row] = await db.delete(s.glossaryTerms).where(eq(s.glossaryTerms.id, id)).returning({ id: s.glossaryTerms.id });
+  return Boolean(row);
+}
+
 /** Add suggested terms. A term that already exists, confirmed or not, is never overwritten. */
 export async function addSuggestedTerms(
   db: Database,
   novelId: string,
-  terms: { source: string; english: string; kind: "character" | "title" | "term"; gender: "male" | "female" | "other" | "unknown"; note?: string }[],
+  terms: { source: string; english: string; kind: TermKind; gender: "male" | "female" | "other" | "unknown"; note?: string }[],
+  /** The chapter these names were found in. */
+  position?: number,
 ) {
   if (terms.length === 0) return;
   await db
@@ -300,9 +372,102 @@ export async function addSuggestedTerms(
         gender: t.kind === "character" ? t.gender : null,
         notes: t.note?.trim() || null,
         confirmed: false,
+        firstPosition: position === undefined ? null : String(position),
       })),
     )
     .onConflictDoNothing();
+}
+
+/** What each entry said after each chapter, oldest first, for hiding what a reader has not reached. */
+export async function listLoreHistory(db: Database, novelId: string) {
+  const rows = await db
+    .select({ termId: s.loreHistory.termId, position: s.loreHistory.position, notes: s.loreHistory.notes })
+    .from(s.loreHistory)
+    .innerJoin(s.glossaryTerms, eq(s.glossaryTerms.id, s.loreHistory.termId))
+    .where(eq(s.glossaryTerms.novelId, novelId))
+    .orderBy(asc(s.loreHistory.position));
+  const out = new Map<string, { position: number; notes: string }[]>();
+  for (const r of rows) out.set(r.termId, [...(out.get(r.termId) ?? []), { position: Number(r.position), notes: r.notes }]);
+  return out;
+}
+
+export type LoreEntry = {
+  source: string;
+  english: string;
+  kind: TermKind;
+  gender: "male" | "female" | "other" | "unknown";
+  /** What is known about it, in English. Replaces the old text, so it already includes it. */
+  notes: string;
+};
+
+const LORE_NOTES_MAX = 1000;
+const HAN_RE = /\p{Script=Han}/u;
+
+/** The glossary entries named in a chapter, with what the wiki already says, so the AI can add to it. */
+export async function loreContext(db: Database, novelId: string, rawText: string, limit = 60) {
+  const rows = await db.select().from(s.glossaryTerms).where(eq(s.glossaryTerms.novelId, novelId));
+  return rows
+    .filter((t) => rawText.includes(t.sourceTerm))
+    .slice(0, limit)
+    .map((t) => ({ source: t.sourceTerm, english: t.englishTerm, kind: t.kind, notes: t.notes ?? "" }));
+}
+
+/**
+ * Add what a chapter taught us to the wiki. New names are added unconfirmed. For a name already
+ * there, only the description (and an unknown gender or the plain "term" kind) changes: the
+ * English name and the confirmed mark stay as the reader left them.
+ */
+export async function applyLore(db: Database, novelId: string, entries: LoreEntry[], position?: number): Promise<{ added: number; updated: number }> {
+  let added = 0;
+  let updated = 0;
+  await db.transaction(async (tx) => {
+    for (const e of entries) {
+      const source = e.source.trim();
+      const english = e.english.trim();
+      const notes = e.notes.trim().slice(0, LORE_NOTES_MAX);
+      if (!source || source.length > 80 || !english || english.length > 80 || HAN_RE.test(english)) continue;
+      const [old] = await tx
+        .select()
+        .from(s.glossaryTerms)
+        .where(and(eq(s.glossaryTerms.novelId, novelId), eq(s.glossaryTerms.sourceTerm, source)));
+      const remember = async (termId: string, text: string | null) => {
+        if (position === undefined || !text) return;
+        await tx
+          .insert(s.loreHistory)
+          .values({ termId, position: String(position), notes: text })
+          .onConflictDoUpdate({ target: [s.loreHistory.termId, s.loreHistory.position], set: { notes: text } });
+      };
+      if (!old) {
+        const [made] = await tx.insert(s.glossaryTerms).values({
+          novelId,
+          sourceTerm: source,
+          englishTerm: english,
+          kind: e.kind,
+          gender: e.kind === "character" ? e.gender : null,
+          notes: notes || null,
+          confirmed: false,
+          firstPosition: position === undefined ? null : String(position),
+        }).returning({ id: s.glossaryTerms.id });
+        await remember(made.id, notes);
+        added++;
+        continue;
+      }
+      const kind = old.kind === "term" ? e.kind : old.kind;
+      const gender = kind === "character" && (!old.gender || old.gender === "unknown") ? e.gender : old.gender;
+      // A reply that lost most of the old text is added to it instead, so nothing the reader wrote is lost.
+      const before = old.notes ?? "";
+      const merged = !notes ? before : before.length > 60 && notes.length < before.length / 2 ? `${before} ${notes}` : notes;
+      const next = merged.slice(0, LORE_NOTES_MAX) || null;
+      if (next === old.notes && kind === old.kind && gender === old.gender) continue;
+      await tx
+        .update(s.glossaryTerms)
+        .set({ notes: next, kind, gender: kind === "character" ? gender : null })
+        .where(eq(s.glossaryTerms.id, old.id));
+      if (next !== old.notes) await remember(old.id, next);
+      updated++;
+    }
+  });
+  return { added, updated };
 }
 
 /**
@@ -313,7 +478,7 @@ export async function addSuggestedTerms(
 export async function retranslate(
   db: Database,
   chapterId: string,
-  input: { title: string | null; paragraphs: Para[]; quality: Quality },
+  input: { title: string | null; paragraphs: Para[]; quality: Quality; sourceUrl?: string | null; nextUrl?: string | null },
 ): Promise<{ translationId: string } | null> {
   return db.transaction(async (tx) => {
     // Lock the chapter so two requests at once cannot both add a version.
@@ -322,7 +487,13 @@ export async function retranslate(
     if (latest && ["fetching", "translating", "checking"].includes(latest.status)) return null;
     await tx
       .update(s.chapters)
-      .set({ rawTitle: input.title, rawParagraphs: input.paragraphs, rawHash: hashParagraphs(input.paragraphs) })
+      .set({
+        rawTitle: cleanChapterTitle(input.title),
+        rawParagraphs: input.paragraphs,
+        rawHash: hashParagraphs(input.paragraphs),
+        ...(input.sourceUrl !== undefined ? { sourceUrl: input.sourceUrl } : {}),
+        ...(input.nextUrl !== undefined ? { nextUrl: input.nextUrl } : {}),
+      })
       .where(eq(s.chapters.id, chapterId));
     if (latest?.status === "queued") {
       await tx
@@ -410,4 +581,161 @@ export async function setCharacterImage(db: Database, id: string, image: string)
 export async function getCharacterImage(db: Database, id: string) {
   const [row] = await db.select({ image: s.characters.imageBase64 }).from(s.characters).where(eq(s.characters.id, id));
   return row?.image ?? null;
+}
+
+// ---- Reading and fixing ------------------------------------------------------
+
+export async function setScroll(db: Database, chapterId: string, percent: number) {
+  const [row] = await db
+    .update(s.chapters)
+    .set({ scrollPercent: percent })
+    .where(eq(s.chapters.id, chapterId))
+    .returning({ id: s.chapters.id });
+  return Boolean(row);
+}
+
+/** Replace one English paragraph of a finished translation. Returns false if it can't be edited. */
+export async function editParagraph(db: Database, translationId: string, paragraphId: number, text: string) {
+  return db.transaction(async (tx) => {
+    // Locked so two edits at once can't undo each other.
+    await tx.execute(sql`select 1 from translations where id = ${translationId} for update`);
+    const [row] = await tx.select().from(s.translations).where(eq(s.translations.id, translationId));
+    if (row?.status !== "done" || !row.paragraphs.some((p) => p.id === paragraphId)) return false;
+    await tx
+      .update(s.translations)
+      .set({ paragraphs: row.paragraphs.map((p) => (p.id === paragraphId ? { ...p, text, edited: true } : p)) })
+      .where(eq(s.translations.id, translationId));
+    return true;
+  });
+}
+
+/** Mark or unmark one paragraph as translated badly. */
+export async function flagParagraph(db: Database, translationId: string, paragraphId: number, flagged: boolean) {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select 1 from translations where id = ${translationId} for update`);
+    const [row] = await tx.select().from(s.translations).where(eq(s.translations.id, translationId));
+    if (row?.status !== "done" || !row.paragraphs.some((p) => p.id === paragraphId)) return false;
+    const rest = row.flagged.filter((id) => id !== paragraphId);
+    await tx
+      .update(s.translations)
+      .set({ flagged: flagged ? [...rest, paragraphId].sort((a, b) => a - b) : rest })
+      .where(eq(s.translations.id, translationId));
+    return true;
+  });
+}
+
+/**
+ * Translate the flagged paragraphs again. They are taken out of the saved text and the translation is
+ * queued, so the worker redoes only the parts they belong to. Returns null when nothing is flagged.
+ */
+export async function requeueFlagged(db: Database, translationId: string): Promise<number | null> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select 1 from translations where id = ${translationId} for update`);
+    const [row] = await tx.select().from(s.translations).where(eq(s.translations.id, translationId));
+    if (row?.status !== "done" || row.flagged.length === 0) return null;
+    const flagged = new Set(row.flagged);
+    await tx
+      .update(s.translations)
+      .set({
+        status: "queued",
+        errorCode: null,
+        finishedAt: null,
+        flagged: [],
+        retry: row.paragraphs.filter((p) => flagged.has(p.id)).map((p) => ({ id: p.id, text: p.text })),
+        paragraphs: row.paragraphs.filter((p) => !flagged.has(p.id)),
+      })
+      .where(eq(s.translations.id, translationId));
+    return flagged.size;
+  });
+}
+
+// ---- Reading log ---------------------------------------------------------------
+
+const localDay = (d = new Date()) => d.toLocaleDateString("en-CA");
+
+/** Note that a chapter was read to the end today. Counts once per chapter per day. */
+export async function logReading(db: Database, chapterId: string): Promise<void> {
+  const [row] = await db
+    .select({ paragraphs: s.translations.paragraphs })
+    .from(s.translations)
+    .where(and(eq(s.translations.chapterId, chapterId), eq(s.translations.status, "done")))
+    .orderBy(desc(s.translations.version))
+    .limit(1);
+  if (!row) return;
+  const words = row.paragraphs.reduce((n, p) => n + (p.text.trim().split(/\s+/).filter(Boolean).length || 0), 0);
+  await db.insert(s.readingLog).values({ chapterId, day: localDay(), words }).onConflictDoNothing();
+}
+
+export type ReadingStats = { today: { words: number; chapters: number }; week: { words: number; chapters: number }; total: { words: number; chapters: number }; streak: number };
+
+/** Words and chapters read today, this week and in all, and the days in a row up to today. */
+export async function readingStats(db: Database): Promise<ReadingStats> {
+  const rows = await db.select({ day: s.readingLog.day, words: s.readingLog.words }).from(s.readingLog);
+  const sum = (list: typeof rows) => ({ words: list.reduce((n, r) => n + r.words, 0), chapters: list.length });
+  const now = new Date();
+  const days = (n: number) => localDay(new Date(now.getTime() - n * 86_400_000));
+  const today = days(0);
+  const weekStart = days(6);
+  const read = new Set(rows.map((r) => r.day));
+  // The streak keeps going if you have not read yet today but did yesterday.
+  let streak = 0;
+  for (let i = read.has(today) ? 0 : 1; read.has(days(i)); i++) streak++;
+  return {
+    today: sum(rows.filter((r) => r.day === today)),
+    week: sum(rows.filter((r) => r.day >= weekStart)),
+    total: sum(rows),
+    streak,
+  };
+}
+
+// ---- Batches -------------------------------------------------------------------
+
+export async function createBatch(
+  db: Database,
+  input: { novelId: string; quality: Quality; urls?: string[]; startUrl?: string; count?: number },
+) {
+  const [row] = await db
+    .insert(s.batches)
+    .values({
+      novelId: input.novelId,
+      quality: input.quality,
+      urls: input.urls ?? [],
+      startUrl: input.startUrl ?? null,
+      total: input.urls ? input.urls.length : (input.count ?? 0),
+    })
+    .returning();
+  return row;
+}
+
+export async function getBatch(db: Database, id: string) {
+  const [row] = await db.select().from(s.batches).where(eq(s.batches.id, id));
+  return row ?? null;
+}
+
+export async function updateBatch(db: Database, id: string, changes: Partial<Pick<s.Batch, "status" | "added" | "message" | "total">>) {
+  await db.update(s.batches).set(changes).where(eq(s.batches.id, id));
+}
+
+/** The newest batch of a novel that is still working or ended within the last hour, to show how it is going. */
+export async function latestBatch(db: Database, novelId: string) {
+  const [row] = await db
+    .select()
+    .from(s.batches)
+    .where(
+      and(
+        eq(s.batches.novelId, novelId),
+        or(inArray(s.batches.status, ["queued", "running"]), sql`${s.batches.createdAt} > now() - interval '1 hour'`),
+      ),
+    )
+    .orderBy(desc(s.batches.createdAt))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Batches still marked as running when the worker starts were cut off. */
+export async function failInterruptedBatches(db: Database) {
+  await db
+    .update(s.batches)
+    .set({ status: "failed", message: "The worker was stopped. The chapters added so far are kept." })
+    .where(inArray(s.batches.status, ["running"]));
 }

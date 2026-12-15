@@ -1,9 +1,10 @@
+import type { TermKind } from "@nt/shared";
 import type { Para } from "./split.ts";
 
 export type GlossaryEntry = {
   source: string;
   english: string;
-  kind: "character" | "title" | "term";
+  kind: TermKind;
   gender: "male" | "female" | "other" | "unknown" | null;
   confirmed: boolean;
 };

@@ -9,11 +9,32 @@ import { COVER_TYPES, uploadPicture } from "@/lib/cover";
 export type CharacterCard = { id: string; name: string; background: string | null; picture: string | null };
 
 /** The people in this novel: a picture and name each, with their background one click away. */
-export function Characters({ novelId, characters, suggestions }: {
+export function Characters({ novelId, characters, suggestions, fromWiki }: {
   novelId: string;
   characters: CharacterCard[];
   suggestions: string[];
+  /** Characters the lore wiki knows about, with what it says. */
+  fromWiki: { name: string; background: string }[];
 }) {
+  const router = useRouter();
+  const [adding, setAdding] = useState<string | null>(null);
+  const [addError, setAddError] = useState<string | null>(null);
+  const have = new Set(characters.map((c) => c.name.trim().toLowerCase()));
+  const waiting = fromWiki.filter((w) => !have.has(w.name.trim().toLowerCase()));
+
+  async function addFromWiki(w: { name: string; background: string }) {
+    setAdding(w.name);
+    setAddError(null);
+    const res = await fetch(`/api/novels/${novelId}/characters`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: w.name, background: w.background }),
+    }).catch(() => null);
+    setAdding(null);
+    if (!res?.ok) return setAddError("That didn't work. Check your connection and try again.");
+    router.refresh();
+  }
+
   const [open, setOpen] = useState<{ id: string | null; editing: boolean } | null>(null);
   const selected = characters.find((c) => c.id === open?.id) ?? null;
   const close = () => setOpen(null);
@@ -43,6 +64,26 @@ export function Characters({ novelId, characters, suggestions }: {
             </li>
           ))}
         </ul>
+      )}
+
+      {waiting.length > 0 && (
+        <div className="wiki-offer">
+          <h3 className="kicker">In the lore wiki, not added yet</h3>
+          <ul className="stack">
+            {waiting.map((w) => (
+              <li key={w.name} className="wiki-offer-row">
+                <span>
+                  <strong>{w.name}</strong>
+                  {w.background && <span className="muted small block">{w.background}</span>}
+                </span>
+                <button type="button" className="btn btn-secondary" disabled={adding === w.name} onClick={() => void addFromWiki(w)}>
+                  {adding === w.name ? "Adding" : "Add"}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {addError && <p className="field-error" role="alert">{addError}</p>}
+        </div>
       )}
 
       {open && !open.editing && selected && (

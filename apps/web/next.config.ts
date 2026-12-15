@@ -3,8 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Every page is private and per-request, so caching and prefetching of dynamic data stay off.
   reactCompiler: true,
-  transpilePackages: ["@nt/shared", "@nt/db", "@nt/translate"],
-  serverExternalPackages: ["pg-boss", "postgres"],
+  transpilePackages: ["@nt/shared", "@nt/db", "@nt/translate", "@nt/extract"],
+  serverExternalPackages: ["pg-boss", "postgres", "jsdom"],
   turbopack: {
     rules: {
       "*.css": {

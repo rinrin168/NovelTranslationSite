@@ -2,7 +2,7 @@
 import "server-only";
 import { PgBoss } from "pg-boss";
 import { createDb, requestsSince, type Db } from "@nt/db";
-import { pacificDay, TRANSLATE_QUEUE, WORKER_INSTANCE, type TranslateJob } from "@nt/shared";
+import { BATCH_QUEUE, pacificDay, TRANSLATE_QUEUE, WORKER_INSTANCE, type BatchJob, type TranslateJob } from "@nt/shared";
 
 const globals = globalThis as unknown as { __db?: Db; __boss?: Promise<PgBoss> };
 
@@ -40,6 +40,12 @@ function boss(): Promise<PgBoss> {
 export async function queueTranslation(translationId: string) {
   const b = await boss();
   await b.send(TRANSLATE_QUEUE, { translationId } satisfies TranslateJob, { singletonKey: translationId });
+}
+
+/** Queue a batch of links for the worker to fetch. */
+export async function queueBatch(batchId: string) {
+  const b = await boss();
+  await b.send(BATCH_QUEUE, { batchId } satisfies BatchJob, { singletonKey: batchId });
 }
 
 let workerCheck: { at: number; online: boolean } | null = null;

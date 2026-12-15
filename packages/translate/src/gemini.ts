@@ -4,7 +4,14 @@ import { REPLY_JSON_SCHEMA } from "./prompt.ts";
 
 export type Usage = { inputTokens: number; cachedTokens: number; outputTokens: number };
 
-export type ProviderRequest = { model: string; system: string; user: string; signal?: AbortSignal };
+export type ProviderRequest = {
+  model: string;
+  system: string;
+  user: string;
+  /** The shape of the reply. Translation replies are the default. */
+  schema?: object;
+  signal?: AbortSignal;
+};
 export type ProviderResult = { json: unknown; usage: Usage };
 
 export interface Provider {
@@ -33,7 +40,7 @@ export function geminiProvider(apiKey: string | undefined, hooks: GeminiHooks = 
   const baseUrl = (hooks.baseUrl || "https://generativelanguage.googleapis.com").replace(/\/$/, "");
 
   return {
-    async complete({ model, system, user, signal }) {
+    async complete({ model, system, user, schema, signal }) {
       for (let tries = 1; ; tries++) {
         await hooks.beforeRequest?.(model);
         let res: Response;
@@ -49,7 +56,7 @@ export function geminiProvider(apiKey: string | undefined, hooks: GeminiHooks = 
                 contents: [{ role: "user", parts: [{ text: user }] }],
                 generationConfig: {
                   responseMimeType: "application/json",
-                  responseJsonSchema: REPLY_JSON_SCHEMA,
+                  responseJsonSchema: schema ?? REPLY_JSON_SCHEMA,
                 },
               }),
               signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(180_000)]) : AbortSignal.timeout(180_000),

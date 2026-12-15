@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDownUp, Minus, Plus, Search, Trash2 } from "lucide-react";
 import { Modal } from "@/components/modal";
+import { HIDE_SPOILERS, useStoredFlag } from "@/lib/prefs";
 import { DEFAULT_DISPLAY, TYPEFACES, type Display, type NameRule } from "@/lib/reader-tools";
 import type { TermView } from "@/lib/views";
 
@@ -315,31 +316,58 @@ export function NamesDialog({
 
 const GROUPS = [
   { kind: "character", label: "Characters" },
+  { kind: "power", label: "Power system" },
+  { kind: "place", label: "Places" },
+  { kind: "group", label: "Groups" },
+  { kind: "item", label: "Items" },
   { kind: "title", label: "Titles" },
   { kind: "term", label: "Terms and skills" },
 ] as const;
 
+/** The wiki as a reader at this chapter would know it: later names hidden, descriptions as they stood then. */
+function asOf(terms: TermView[], position: number): TermView[] {
+  return terms
+    .filter((t) => t.firstPosition === null || t.firstPosition <= position)
+    .map((t) => {
+      if (t.history.length === 0) return t;
+      const known = t.history.filter((h) => h.position <= position).at(-1);
+      return { ...t, notes: known?.notes ?? null };
+    });
+}
+
 export function WikiDialog({
   novelId,
-  terms,
+  terms: allTerms,
+  position,
   start,
   onTerm,
   onClose,
 }: {
   novelId: string;
   terms: TermView[];
+  /** The chapter being read. */
+  position: number;
   start: string;
   onTerm: (term: TermView) => void;
   onClose: () => void;
 }) {
   const [query, setQuery] = useState(start);
+  const [hide, setHide] = useStoredFlag(HIDE_SPOILERS, true);
+  const terms = hide ? asOf(allTerms, position) : allTerms;
+  const hidden = allTerms.length - terms.length;
   const q = query.trim().toLowerCase();
   const shown = terms.filter((t) => !q || `${t.english} ${t.source} ${t.notes ?? ""}`.toLowerCase().includes(q));
   return (
     <Modal title="Lore wiki" onClose={onClose}>
       <SearchBox label="Search characters, titles and terms" value={query} onChange={setQuery} />
+      <div className="spoiler-row">
+        <span id="spoiler-label">
+          Hide what this chapter hasn&rsquo;t reached yet{hide && hidden > 0 ? ` (${hidden} hidden)` : ""}
+        </span>
+        <button type="button" role="switch" className="switch" aria-checked={hide} aria-labelledby="spoiler-label" onClick={() => setHide(!hide)} />
+      </div>
       {terms.length === 0 ? (
-        <p className="muted tool-empty">Nothing here yet. Names are collected as chapters are translated.</p>
+        <p className="muted tool-empty">Nothing here yet. Characters, places and how things work are added as each chapter is translated.</p>
       ) : shown.length === 0 ? (
         <p className="muted tool-empty">Nothing matches.</p>
       ) : (
@@ -387,7 +415,7 @@ function WikiCard({ novelId, term, onTerm }: { novelId: string; term: TermView; 
             className="input"
             aria-label={`About ${term.english}`}
             value={draft}
-            maxLength={500}
+            maxLength={1000}
             onChange={(e) => setDraft(e.target.value)}
           />
           {error && <p className="field-error">{error}</p>}

@@ -3,16 +3,18 @@
 import {
   bigint,
   boolean,
+  date,
   integer,
   jsonb,
   numeric,
   pgTable,
+  primaryKey,
   real,
   text,
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { Para, TranslatedPara, TranslationStatus, Quality } from "@nt/shared";
+import type { Para, TermKind, TranslatedPara, TranslationStatus, Quality } from "@nt/shared";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
@@ -71,6 +73,9 @@ export const translations = pgTable("translations", {
   paragraphs: jsonb("paragraphs").$type<TranslatedPara[]>().notNull().default([]),
   warnings: jsonb("warnings").$type<Warning[]>().notNull().default([]),
   errorCode: text("error_code"),
+  // Paragraph numbers the reader marked as translated badly.
+  flagged: jsonb("flagged").$type<number[]>().notNull().default([]),
+  retry: jsonb("retry").$type<{ id: number; text: string }[]>().notNull().default([]),
   createdAt: createdAt(),
   finishedAt: timestamp("finished_at", { withTimezone: true }),
 });
@@ -82,11 +87,53 @@ export const glossaryTerms = pgTable("glossary_terms", {
     .references(() => novels.id, { onDelete: "cascade" }),
   sourceTerm: text("source_term").notNull(),
   englishTerm: text("english_term").notNull(),
-  kind: text("kind").$type<"character" | "title" | "term">().notNull(),
+  kind: text("kind").$type<TermKind>().notNull(),
   gender: text("gender").$type<"male" | "female" | "other" | "unknown">(),
   notes: text("notes"),
   confirmed: boolean("confirmed").notNull().default(false),
+  // The chapter position where this first appeared; empty for names added by hand.
+  firstPosition: numeric("first_position"),
 });
+
+export const loreHistory = pgTable(
+  "lore_history",
+  {
+    termId: uuid("term_id")
+      .notNull()
+      .references(() => glossaryTerms.id, { onDelete: "cascade" }),
+    position: numeric("position").notNull(),
+    notes: text("notes").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.termId, t.position] })],
+);
+
+export const readingLog = pgTable(
+  "reading_log",
+  {
+    chapterId: uuid("chapter_id")
+      .notNull()
+      .references(() => chapters.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    words: integer("words").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.chapterId, t.day] })],
+);
+
+export const batches = pgTable("batches", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  novelId: uuid("novel_id")
+    .notNull()
+    .references(() => novels.id, { onDelete: "cascade" }),
+  quality: text("quality").$type<Quality>().notNull().default("standard"),
+  status: text("status").$type<"queued" | "running" | "done" | "failed">().notNull().default("queued"),
+  urls: jsonb("urls").$type<string[]>().notNull().default([]),
+  startUrl: text("start_url"),
+  total: integer("total").notNull(),
+  added: integer("added").notNull().default(0),
+  message: text("message"),
+  createdAt: createdAt(),
+});
+export type Batch = typeof batches.$inferSelect;
 
 export const usageEvents = pgTable("usage_events", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),

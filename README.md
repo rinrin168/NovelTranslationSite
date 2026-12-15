@@ -115,6 +115,34 @@ pnpm build
 
 These come in later phases, as the design lays out:
 
-- Chapter links (phase 3).
 - The glossary page, previous and next buttons, paragraph editing, font settings and backups (phase 4).
 - The browser extension and ePub (phase 5).
+
+## Phase 3: chapter links
+
+On **Add a chapter**, paste a chapter's address and choose **Get text**. Check the text, then translate.
+Sites that refuse, need a sign-in or build the page with scripts still need pasting.
+To rule a site out, set `BLOCKED_SITES=example.com,other.cn` in `apps/web/.env.local`.
+
+## Phase 4: daily use
+
+- **Glossary** tab on each novel: add, edit, confirm, remove, and import or export CSV.
+- **Edit text** in the reader fixes an English paragraph by hand.
+- **Backups:** `pnpm worker` saves one each week in `backups/` and keeps the last eight.
+  `pnpm backup` saves one now; `pnpm backup --check` also proves it restores.
+  To restore into a new, empty database: `pnpm db:migrate`, then `pnpm restore backups/<file>`.
+
+## Lore wiki
+
+After a chapter is translated, the worker reads it once more and adds what it learned to the novel's lore wiki: characters (who they are, relationships, background), places, groups, items, and how any power system works. Names already in the wiki get a fuller description as more chapters are read; their English name and confirmed mark are never changed. This uses one extra request per chapter (`LORE_AUTO=off` in `.env` turns it off). To fill the wiki from chapters translated earlier, run `pnpm lore` (all novels) or `pnpm lore <novel id>`.
+
+## Reading tools
+
+- **Pinyin:** the translate button in the reader bar offers English only, with the Chinese, or with the Chinese and pinyin above each character (worked out in your browser; a character's reading follows its word).
+- **Wiki without spoilers:** the reader's Lore wiki hides entries from chapters you haven't reached and shows each description as it stood at this chapter. A switch turns this off.
+- **Characters from the wiki:** the Characters tab lists wiki characters not added yet, with one click to add.
+- **Mark a paragraph:** the flag beside a paragraph marks it as badly translated. "Translate again" redoes only the parts those paragraphs are in and tells the AI what was wrong.
+- **Reading stats:** words and chapters read today, this week and in all, and the days in a row, on the library page. A chapter counts when you scroll to its end.
+- **ePub:** "Download as ePub" on a novel's page makes a book of its translated chapters, with the cover.
+- **Several chapters at once:** on the add page, "Several chapters" takes one start link and a number (the "next chapter" links are followed) or a list of up to 50 links. The worker fetches them a few seconds apart and queues each translation. It stops, and says why, when a site refuses.
+

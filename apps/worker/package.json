@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "start": "tsx --env-file-if-exists=../../.env src/index.ts",
+    "lore": "tsx --env-file-if-exists=../../.env src/lore-backfill.ts",
     "typecheck": "tsc -p .",
     "test": "vitest run"
   },
   "dependencies": {
     "@nt/db": "workspace:*",
+    "@nt/extract": "workspace:*",
     "@nt/shared": "workspace:*",
     "@nt/translate": "workspace:*",
     "pg-boss": "^12.41.0"

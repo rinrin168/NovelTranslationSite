@@ -23,7 +23,8 @@ export const QUALITIES = ["standard", "high"] as const;
 export const Quality = z.enum(QUALITIES);
 export type Quality = z.infer<typeof Quality>;
 
-export const TERM_KINDS = ["character", "title", "term"] as const;
+import { TERM_KINDS } from "./kinds.ts";
+export * from "./kinds.ts";
 export const GENDERS = ["male", "female", "other", "unknown"] as const;
 
 /** Error codes shared by the worker and the website. See the design's Build reference. */
@@ -51,6 +52,10 @@ export type TranslateJob = { translationId: string };
 /** The worker registers under this name so the website can tell whether it is running. */
 export const WORKER_INSTANCE = "translator-worker";
 
+export const BATCH_QUEUE = "batch";
+export type BatchJob = { batchId: string };
+export const MAX_BATCH = 50;
+
 // ---- Request bodies ----------------------------------------------------------
 
 const uuid = z.uuid();
@@ -66,6 +71,11 @@ export type CreateNovelBody = z.infer<typeof CreateNovelBody>;
 export const UpdateNovelBody = CreateNovelBody.partial();
 export type UpdateNovelBody = z.infer<typeof UpdateNovelBody>;
 
+/** A public web page. z.url() alone would also accept "javascript:" addresses. */
+export const webUrl = z.url({ protocol: /^https?$/, message: "That doesn't look like a web address." }).max(2000);
+
+export const FetchBody = z.object({ novelId: uuid, url: webUrl });
+
 /**
  * Add a chapter. Version 1 phase 2 takes pasted text only: either `text` (one block,
  * title on the first line) or `title` + `paragraphs` (as the browser extension will send).
@@ -77,7 +87,8 @@ export const CreateChapterBody = z
     text: z.string().optional(),
     title: z.string().trim().max(500).optional(),
     paragraphs: z.array(z.string()).optional(),
-    url: z.url().optional(),
+    url: webUrl.optional(),
+    nextUrl: webUrl.optional(),
   })
   .refine((b) => b.text !== undefined || b.paragraphs !== undefined, {
     message: "Paste the chapter text.",
@@ -113,6 +124,19 @@ export function parsePastedChapter(
     title = lines.shift()!;
   }
   return { title, paragraphs: lines.map((t, i) => ({ id: i + 1, text: t })) };
+}
+
+const CHAPTER_MARK = /第\s*[0-9０-９一二三四五六七八九十百千零〇两]+\s*[章节節回话話]|\bchapter\s*\d+/i;
+
+/**
+ * A chapter title without the novel's name in front: "King of Avatars Chapter 3: Li Luo ..." becomes
+ * "Chapter 3: Li Luo ...". Titles that already start with the chapter number are left alone.
+ */
+export function cleanChapterTitle(title: string | null | undefined): string | null {
+  const t = title?.replace(/\s+/g, " ").trim();
+  if (!t) return null;
+  const at = t.search(CHAPTER_MARK);
+  return at > 0 ? t.slice(at) : t;
 }
 
 /** Same paragraph list from an array of strings (the extension's format). */
@@ -153,16 +177,52 @@ export function pacificDay(now = new Date()): { start: Date; reset: Date } {
   return { start, reset };
 }
 
-/** A change to one glossary term, from Edit names or the Lore wiki. */
+const termName = (message: string) => z.string().trim().min(1, message).max(80);
+const termFields = {
+  englishTerm: termName("Enter the English."),
+  kind: z.enum(TERM_KINDS),
+  gender: z.enum(GENDERS).nullable(),
+  notes: z.string().trim().max(1000),
+};
+
+/** A change to one glossary term, from the glossary, Edit names or the Lore wiki. */
 export const UpdateTermBody = z
+  .object({ termId: z.uuid(), confirmed: z.boolean(), ...termFields })
+  .partial()
+  .required({ termId: true })
+  .refine((b) => Object.keys(b).length > 1, "Nothing to change.");
+
+export const CreateTermBody = z.object({ sourceTerm: termName("Enter the Chinese."), ...termFields });
+
+export const ImportGlossaryBody = z.object({ csv: z.string().max(500_000, "That file is too large for a glossary.") });
+
+export const ProgressBody = z.object({ percent: z.number().min(0).max(100) });
+
+/** Add many chapters from links: a list of links, or one link and how many chapters to follow from it. */
+export const CreateBatchBody = z
   .object({
-    termId: z.uuid(),
-    englishTerm: z.string().trim().min(1, "Enter a name.").max(80).optional(),
-    notes: z.string().trim().max(500).optional(),
+    novelId: uuid,
+    quality: Quality.default("standard"),
+    urls: z.array(webUrl).min(1).max(MAX_BATCH).optional(),
+    startUrl: webUrl.optional(),
+    count: z.number().int().min(2).max(MAX_BATCH).optional(),
   })
-  .refine((b) => b.englishTerm !== undefined || b.notes !== undefined, "Nothing to change.");
+  .refine((b) => (b.urls ? !b.startUrl : Boolean(b.startUrl && b.count)), {
+    message: "Give a list of links, or a start link and how many chapters.",
+    path: ["urls"],
+  });
+
+export const FlagBody = z.object({ paragraphId: z.number().int().positive(), flagged: z.boolean() });
+
+export const EditParagraphBody = z.object({
+  paragraphId: z.number().int().positive(),
+  text: z.string().trim().min(1, "A paragraph can't be empty.").max(5000),
+});
 
 export const CharacterBody = z.object({
   name: z.string().trim().min(1, "Enter a name.").max(80),
   background: z.string().trim().max(2000).optional(),
 });
+
+export * from "./align.ts";
+export * from "./glossary-csv.ts";

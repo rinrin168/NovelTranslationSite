@@ -10,3 +10,6 @@ novel-test/.env
 novel-test/usage.json
 novel-test/novels/*
 !novel-test/novels/README.md
+
+# Database backups hold your novels and translations.
+backups/

@@ -53,6 +53,8 @@ export type ChapterInput = {
   done: Para[];
   doneTitle: string | null;
   styleNotes?: string | null;
+  /** Earlier translations the reader rejected, passed on to the AI so it does better. */
+  rejected?: { id: number; text: string }[];
   /** Read again before every part, so names found in part 1 are used in part 2. */
   loadGlossary: () => Promise<GlossaryEntry[]>;
   models: { primary: string; backup?: string | null };
@@ -126,6 +128,7 @@ async function translateOnce(
       glossary: entriesInPart(source, glossary),
       previousEnglish: previous,
       paragraphs: source,
+      rejected: input.rejected?.filter((r) => source.some((p) => p.id === r.id)),
     }),
     signal: input.signal,
   });

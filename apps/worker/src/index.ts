@@ -2,9 +2,11 @@
 // Run it on your own computer with `pnpm worker` from the main folder. Stop it with Ctrl+C;
 // an unfinished chapter continues from its first unsaved part when you start it again.
 import { PgBoss } from "pg-boss";
-import { createDb, inArray, translations } from "@nt/db";
-import { TRANSLATE_QUEUE, WORKER_INSTANCE, type TranslateJob } from "@nt/shared";
+import { createDb, failInterruptedBatches, inArray, translations } from "@nt/db";
+import { backupIfDue } from "@nt/db/backup-file";
+import { BATCH_QUEUE, TRANSLATE_QUEUE, WORKER_INSTANCE, type BatchJob, type TranslateJob } from "@nt/shared";
 import { geminiProvider } from "@nt/translate";
+import { processBatch } from "./batch.ts";
 import { loadConfig } from "./config.ts";
 import { processTranslation } from "./process.ts";
 
@@ -23,6 +25,9 @@ boss.on("error", (e) => console.error(`${time()}  Queue error: ${e.message}`));
 await boss.start();
 // A missed heartbeat (worker closed mid-chapter) puts the job back in the queue.
 await boss.createQueue(TRANSLATE_QUEUE, { retryLimit: 5, retryDelay: 30, heartbeatSeconds: 60, expireInSeconds: 3600 }).catch(() => {});
+
+await boss.createQueue(BATCH_QUEUE, { retryLimit: 0, heartbeatSeconds: 120, expireInSeconds: 3 * 3600 }).catch(() => {});
+await failInterruptedBatches(db);
 
 const send = (translationId: string, startAfter?: Date) =>
   boss.send(TRANSLATE_QUEUE, { translationId } satisfies TranslateJob, {
@@ -59,7 +64,32 @@ await boss.work<TranslateJob>(
   },
 );
 
+// Adding chapters from links: fetched here, one at a time, then queued for translation.
+await boss.work<BatchJob>(BATCH_QUEUE, { batchSize: 1, localConcurrency: 1, pollingIntervalSeconds: 2 }, async ([job]) => {
+  await processBatch(
+    {
+      db,
+      log,
+      blocked: (process.env.BLOCKED_SITES ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
+      queueTranslation: async (id) => {
+        await send(id);
+      },
+    },
+    job.data.batchId,
+    job.signal,
+  );
+  log("Batch finished.");
+});
+
 log(`Worker started. Standard: ${config.models.standard.name}, high: ${config.models.high.name}. Waiting for chapters.`);
+
+// A weekly copy of everything on this computer, checked at start and every six hours.
+const backUp = () =>
+  backupIfDue(db)
+    .then((file) => file && log(`Weekly backup saved: ${file}`))
+    .catch((e: Error) => console.error(`${time()}  Backup failed: ${e.message}`));
+void backUp();
+setInterval(backUp, 6 * 3600 * 1000);
 
 let stopping = false;
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

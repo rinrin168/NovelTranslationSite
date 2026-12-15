@@ -8,11 +8,14 @@
   "scripts": {
     "dev": "pnpm --filter web dev",
     "worker": "pnpm --filter worker start",
+    "lore": "pnpm --filter worker lore",
     "db:migrate": "pnpm --filter @nt/db migrate",
     "build": "pnpm --filter web build",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
-    "lint": "pnpm --filter web lint"
+    "lint": "pnpm --filter web lint",
+    "backup": "pnpm --filter @nt/db backup",
+    "restore": "pnpm --filter @nt/db restore"
   },
   "packageManager": "pnpm@12.26.0",
   "devDependencies": {

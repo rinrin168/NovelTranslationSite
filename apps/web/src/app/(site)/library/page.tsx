@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { listNovels } from "@nt/db";
+import { listNovels, readingStats } from "@nt/db";
 import { Meter } from "@/components/meter";
 import { Spine } from "@/components/spine";
 import { Toast } from "@/components/toast";
@@ -10,7 +10,7 @@ import { Shelf, type ShelfBook } from "./shelf";
 /** Library, at /library. Main action: Continue reading. */
 export default async function LibraryPage(props: PageProps<"/library">) {
   const { deleted } = await props.searchParams;
-  const novels = await listNovels(db());
+  const [novels, stats] = await Promise.all([listNovels(db()), readingStats(db())]);
 
   if (novels.length === 0) {
     return (
@@ -81,6 +81,35 @@ export default async function LibraryPage(props: PageProps<"/library">) {
               </Link>
             </div>
           </div>
+        </section>
+      )}
+      {stats.total.chapters > 0 && (
+        <section className="section" aria-labelledby="stats-title">
+          <h2 id="stats-title" className="mb-4">
+            Your reading
+          </h2>
+          <dl className="stats">
+            <div>
+              <dt>Today</dt>
+              <dd>{stats.today.words.toLocaleString()} words</dd>
+              <dd className="muted">{stats.today.chapters} {stats.today.chapters === 1 ? "chapter" : "chapters"}</dd>
+            </div>
+            <div>
+              <dt>Last 7 days</dt>
+              <dd>{stats.week.words.toLocaleString()} words</dd>
+              <dd className="muted">{stats.week.chapters} {stats.week.chapters === 1 ? "chapter" : "chapters"}</dd>
+            </div>
+            <div>
+              <dt>In a row</dt>
+              <dd>{stats.streak} {stats.streak === 1 ? "day" : "days"}</dd>
+              <dd className="muted">{stats.streak > 0 ? "Keep it going" : "Read today to start"}</dd>
+            </div>
+            <div>
+              <dt>All time</dt>
+              <dd>{stats.total.words.toLocaleString()} words</dd>
+              <dd className="muted">{stats.total.chapters} {stats.total.chapters === 1 ? "chapter" : "chapters"}</dd>
+            </div>
+          </dl>
         </section>
       )}
       <section className={resume ? "section" : undefined} aria-labelledby="shelf-title">

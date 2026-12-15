@@ -21,3 +21,4 @@ export function createDb(url = process.env.DATABASE_URL, options: { max?: number
   const client = postgres(url, { max, prepare: false, onnotice: () => {} });
   return drizzle(client, { schema });
 }
+export { exportAll, restoreAll, type Backup } from "./backup.ts";

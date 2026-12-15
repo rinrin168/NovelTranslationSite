@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getNovel, listChapters } from "@nt/db";
+import { getNovel, latestBatch, listChapters } from "@nt/db";
 import { Meter } from "@/components/meter";
 import { Spine } from "@/components/spine";
 import { isUuid } from "@/lib/api";
 import { coverUrl } from "@/lib/cover";
 import { db } from "@/lib/server";
+import { BatchProgress } from "./batch-progress";
 import { Description } from "./description";
 import { Tabs } from "./tabs";
 
@@ -14,7 +15,7 @@ export default async function NovelLayout(props: LayoutProps<"/novels/[id]">) {
   const { id } = await props.params;
   const novel = isUuid(id) ? await getNovel(db(), id) : null;
   if (!novel) notFound();
-  const chapters = await listChapters(db(), id);
+  const [chapters, batch] = await Promise.all([listChapters(db(), id), latestBatch(db(), id)]);
   const current = chapters.find((c) => c.id === novel.lastReadChapterId);
 
   let action = { href: `/add?novel=${id}`, label: "Add chapter" };
@@ -40,8 +41,16 @@ export default async function NovelLayout(props: LayoutProps<"/novels/[id]">) {
         <Link href={action.href} className="btn btn-primary">
           {action.label}
         </Link>
+        {chapters.some((c) => c.translation?.status === "done") && (
+          <a href={`/api/novels/${id}/epub`} className="btn btn-secondary" download>
+            Download as ePub
+          </a>
+        )}
       </aside>
       <div className="novel-main">
+        {batch && (
+          <BatchProgress key={batch.id} initial={{ id: batch.id, status: batch.status, added: batch.added, total: batch.total, message: batch.message }} />
+        )}
         {novel.description && (
           <section className="card novel-about" aria-labelledby="about-title">
             <h2 id="about-title">About this story</h2>

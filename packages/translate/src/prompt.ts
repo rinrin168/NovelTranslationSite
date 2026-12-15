@@ -30,6 +30,8 @@ export function userPrompt(input: {
   glossary: GlossaryEntry[];
   previousEnglish: string[];
   paragraphs: Para[];
+  /** Earlier translations of these paragraphs that the reader found wrong. */
+  rejected?: { id: number; text: string }[];
 }) {
   const glossary = input.glossary.map((g) => ({
     source: g.source,
@@ -41,6 +43,9 @@ export function userPrompt(input: {
     `Style notes: ${input.styleNotes?.trim() || "none"}\n` +
     `Glossary entries found in this part: ${JSON.stringify(glossary)}\n` +
     `End of the previous part, for context only: ${JSON.stringify(input.previousEnglish)}\n` +
+    (input.rejected?.length
+      ? `The reader found these earlier English versions wrong or awkward. Translate them again, more accurately and more naturally, and do not repeat them: ${JSON.stringify(input.rejected)}\n`
+      : "") +
     `<chapter>${JSON.stringify(input.paragraphs)}</chapter>`
   );
 }

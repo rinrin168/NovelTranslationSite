@@ -26,6 +26,8 @@ export function loadConfig(env = process.env) {
   };
   return {
     databaseUrl: env.DATABASE_URL,
+    /** Read each finished chapter for the lore wiki. Uses one more request per chapter. Set LORE_AUTO=off to stop. */
+    loreAuto: !/^(off|0|false|no)$/i.test(env.LORE_AUTO ?? ""),
     geminiKey: env.GEMINI_API_KEY,
     models: { standard, high, backup },
     primaryFor(quality: Quality) {

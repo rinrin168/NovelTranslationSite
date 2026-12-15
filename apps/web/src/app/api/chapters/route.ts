@@ -4,7 +4,7 @@ import { fail, readBody } from "@/lib/api";
 import { denyUnlessOwner } from "@/lib/auth";
 import { db, queueTranslation } from "@/lib/server";
 
-/** Add a chapter from pasted text. Returns at once; the worker translates it. */
+/** Add a chapter from pasted or fetched text. Returns at once; the worker translates it. */
 export async function POST(request: Request) {
   const denied = await denyUnlessOwner();
   if (denied) return denied;
@@ -12,9 +12,6 @@ export async function POST(request: Request) {
   if ("response" in body) return body.response;
   const input = body.data;
 
-  if (input.url && input.text === undefined && input.paragraphs === undefined) {
-    return fail(400, "Adding from a link comes in a later version. Paste the chapter text instead.", "text");
-  }
   const novel = await getNovel(db(), input.novelId);
   if (!novel) return fail(404, "Choose a novel.", "novelId");
 
@@ -35,6 +32,7 @@ export async function POST(request: Request) {
     paragraphs,
     quality: input.quality,
     sourceUrl: input.url ?? null,
+    nextUrl: input.nextUrl ?? null,
   });
   if (!ids.existing) {
     // If this fails the worker still finds the chapter when it starts, so the add stands.

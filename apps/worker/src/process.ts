@@ -14,7 +14,7 @@ import {
   type Database,
   type Warning,
 } from "@nt/db";
-import { LIMITS, pacificDay, type TranslatedPara } from "@nt/shared";
+import { cleanChapterTitle, LIMITS, pacificDay, type TranslatedPara } from "@nt/shared";
 import {
   DailyLimitError,
   StopError,
@@ -24,6 +24,7 @@ import {
   type Usage,
 } from "@nt/translate";
 import type { Config } from "./config.ts";
+import { updateWiki } from "./lore.ts";
 
 export type Deps = {
   db: Database;
@@ -109,6 +110,7 @@ export async function processTranslation(deps: Deps, translationId: string, sign
       done: saved,
       doneTitle: title,
       styleNotes: novel.styleNotes,
+      rejected: translation.retry,
       models: { primary: primary.name, backup: config.models.backup.name },
       provider,
       signal,
@@ -125,14 +127,14 @@ export async function processTranslation(deps: Deps, translationId: string, sign
         const have = new Set(saved.map((p) => p.id));
         for (const p of part.paragraphs) if (!have.has(p.id)) saved.push({ ...p, edited: false });
         saved.sort((a, b) => a.id - b.id);
-        if (part.title) title = part.title;
+        if (part.title) title = cleanChapterTitle(part.title);
         for (const w of part.warnings) warnings.push({ part: part.index + 1, message: w });
         await db.transaction(async (tx) => {
           await tx
             .update(translations)
             .set({ paragraphs: saved, title, warnings, model: part.model })
             .where(eq(translations.id, translationId));
-          await addSuggestedTerms(tx, novel.id, part.newTerms);
+          await addSuggestedTerms(tx, novel.id, part.newTerms, Number(chapter.position));
         });
         log(`Saved part ${part.index + 1} of ${part.total}`);
       },
@@ -162,7 +164,30 @@ export async function processTranslation(deps: Deps, translationId: string, sign
     log(`Failed the final check: ${missing} paragraphs missing`);
     return "failed";
   }
-  await update({ status: "done", errorCode: null, finishedAt: now() });
+  await update({ status: "done", errorCode: null, finishedAt: now(), retry: [] });
   log("Done");
+
+  // The chapter is safe now. Adding to the wiki is a bonus: if it fails, the translation stands.
+  // A few paragraphs translated again teach the wiki nothing new.
+  if (config.loreAuto && translation.retry.length === 0) {
+    try {
+      const result = await updateWiki({
+        db,
+        provider,
+        model: config.models.standard.name,
+        novel,
+        rawTitle: chapter.rawTitle,
+        raw: chapter.rawParagraphs.map((p) => p.text),
+        title,
+        english: saved.map((p) => p.text),
+        position: Number(chapter.position),
+        signal,
+      });
+      log(`Wiki: ${result.added} added, ${result.updated} updated`);
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      log(`The wiki was not updated: ${(e as Error).message}`);
+    }
+  }
   return "done";
 }

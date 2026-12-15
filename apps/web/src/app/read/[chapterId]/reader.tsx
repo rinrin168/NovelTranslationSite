@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Info, Languages, List, Pencil, SlidersHorizontal, TriangleAlert, Users, WifiOff } from "lucide-react";
-import { LIMITS, type Para } from "@nt/shared";
+import { ArrowLeft, Flag, Info, Languages, List, Pencil, SlidersHorizontal, TriangleAlert, Users, WifiOff } from "lucide-react";
+import { alignSentences, LIMITS, type Para } from "@nt/shared";
 import { ChapterStatus } from "@/components/chapter-status";
 import { formatTime } from "@/components/states";
-import { SHOW_CHINESE, useStoredFlag } from "@/lib/prefs";
+import { PinyinText } from "@/components/pinyin";
+import { SHOW_CHINESE, SHOW_PINYIN, useStoredFlag } from "@/lib/prefs";
 import { anyOf, renameWith, TYPEFACES, useDisplay, useNameRules } from "@/lib/reader-tools";
 import type { TermView, TranslationView } from "@/lib/views";
 import { ChapterOptions } from "./chapter-options";
@@ -19,6 +20,8 @@ type Props = {
   rawTitle: string | null;
   raw: Para[];
   sourceUrl: string | null;
+  scrollPercent: number;
+  hasNextLink: boolean;
   previousId: string | null;
   nextId: string | null;
   initial: TranslationView | null;
@@ -36,15 +39,21 @@ const TOOLS = [
 
 const WORKING = new Set(["queued", "fetching", "translating", "checking"]);
 
-export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, previousId, nextId, initial, chapters, terms: initialTerms }: Props) {
+export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, scrollPercent, hasNextLink, previousId, nextId, initial, chapters, terms: initialTerms }: Props) {
   const [view, setView] = useState(initial);
   const [terms, setTerms] = useState(initialTerms);
   const [open, setOpen] = useState<Panel | null>(null);
+  const [editMode, setEditMode] = useState(false);
+  const [draft, setDraft] = useState<{ id: number; text: string } | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
   const [lookUp, setLookUp] = useState("");
   const [display, saveDisplay] = useDisplay();
   const [rules, saveRules] = useNameRules(novel.id);
   const [offline, setOffline] = useState(false);
   const [showChinese, setShowChinese] = useStoredFlag(SHOW_CHINESE, false);
+  const [showPinyin, setShowPinyin] = useStoredFlag(SHOW_PINYIN, false);
+  const [langOpen, setLangOpen] = useState(false);
+  const chinese = (text: string) => (showPinyin ? <PinyinText text={text} /> : text);
   const [announcement, setAnnouncement] = useState("");
   const barHidden = useHideOnScroll();
   const working = view ? WORKING.has(view.status) : false;
@@ -82,6 +91,54 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, p
     };
   }, [view, working, novel.id]);
 
+  useReadingPlace(chapterId, scrollPercent, view?.status === "done");
+
+  async function saveParagraph() {
+    if (!view || !draft) return;
+    const res = await fetch(`/api/translations/${view.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paragraphId: draft.id, text: draft.text }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      const body = await res?.json().catch(() => null);
+      return setEditError(body?.error ?? "That didn't save. Check your connection and try again.");
+    }
+    setView({ ...view, paragraphs: view.paragraphs.map((p) => (p.id === draft.id ? { ...p, text: draft.text.trim() } : p)) });
+    setDraft(null);
+    setAnnouncement("Paragraph saved.");
+  }
+
+  const flagged = new Set(view?.flagged ?? []);
+
+  async function toggleFlag(paraId: number) {
+    if (!view) return;
+    const on = !flagged.has(paraId);
+    const before = view;
+    setView({ ...view, flagged: on ? [...view.flagged, paraId] : view.flagged.filter((id) => id !== paraId) });
+    const res = await fetch(`/api/translations/${view.id}/flags`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paragraphId: paraId, flagged: on }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setView(before);
+      return setAnnouncement("That didn't save. Check your connection and try again.");
+    }
+    setAnnouncement(on ? "Paragraph marked as badly translated." : "Mark removed.");
+  }
+
+  const [retrying, setRetrying] = useState(false);
+  async function retryFlagged() {
+    if (!view) return;
+    setRetrying(true);
+    const res = await fetch(`/api/translations/${view.id}/retranslate-flagged`, { method: "POST" }).catch(() => null);
+    setRetrying(false);
+    if (!res?.ok) return setAnnouncement("That didn't go through. Check your connection and try again.");
+    // The marked paragraphs are being translated again, so the chapter shows as working.
+    setView({ ...view, status: "queued", flagged: [], paragraphs: view.paragraphs.filter((p) => !flagged.has(p.id)) });
+  }
+
   // Paragraphs arrive in order, so show the English up to the first one not done yet.
   const english = new Map(view?.paragraphs.map((p) => [p.id, p.text]));
   const shown: { para: Para; text: string }[] = [];
@@ -93,6 +150,8 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, p
   const rename = renameWith(rules);
   const heading = view?.title ? rename(view.title) : rawTitle;
   const headingIsChinese = !view?.title && Boolean(rawTitle);
+  // A title that already begins "Chapter 1" or "第1章" is not given the number again.
+  const numbered = !heading || !/^(chapter\s*\d+|第\s*[0-9０-９一二三四五六七八九十百千零〇两]+\s*[章节節回话話])/i.test(heading.trim());
 
   const characters = terms.filter((t) => t.kind === "character").map((t) => rename(t.english));
   const names = display.highlight ? anyOf(characters) : null;
@@ -126,6 +185,20 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, p
           {label}
         </button>
       ))}
+      {view?.status === "done" && (
+        <button
+          type="button"
+          className="btn btn-secondary"
+          aria-pressed={editMode}
+          onClick={() => {
+            setEditMode(!editMode);
+            setDraft(null);
+          }}
+        >
+          <Pencil className="icon" aria-hidden />
+          {editMode ? "Done editing" : "Edit text"}
+        </button>
+      )}
     </div>
   );
 
@@ -152,17 +225,46 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, p
         </Link>
         <p className="muted">{novel.title}</p>
         <div className="flex">
-          <button
-            type="button"
-            className="btn btn-icon"
-            aria-pressed={showChinese}
-            aria-label="Show the Chinese"
-            onClick={() => setShowChinese(!showChinese)}
-          >
-            <Languages className="icon" aria-hidden />
-          </button>
+          <div className="lang-menu" onKeyDown={(e) => e.key === "Escape" && setLangOpen(false)}>
+            <button
+              type="button"
+              className="btn btn-icon"
+              aria-pressed={showChinese}
+              aria-expanded={langOpen}
+              aria-haspopup="true"
+              aria-label="Show the Chinese and pinyin"
+              onClick={() => setLangOpen(!langOpen)}
+            >
+              <Languages className="icon" aria-hidden />
+            </button>
+            {langOpen && (
+              <div className="lang-pop" role="group" aria-label="Show the Chinese">
+                {(
+                  [
+                    ["English only", false, false],
+                    ["With the Chinese", true, false],
+                    ["With Chinese and pinyin", true, true],
+                  ] as const
+                ).map(([label, zh, py]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-pressed={showChinese === zh && (!zh || showPinyin === py)}
+                    onClick={() => {
+                      setShowChinese(zh);
+                      setShowPinyin(py);
+                      setLangOpen(false);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <ChapterOptions
             chapterId={chapterId}
+            sourceUrl={sourceUrl}
             originalText={[rawTitle, ...raw.map((p) => p.text)].filter(Boolean).join("\n")}
             busyTranslating={Boolean(view && ["fetching", "translating", "checking"].includes(view.status))}
           />
@@ -178,22 +280,95 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, p
           <span aria-current="page">Chapter {position}</span>
         </nav>
         <h1>
-          {position}. <span lang={headingIsChinese ? "zh" : undefined}>{heading ?? `Chapter ${position}`}</span>
+          {numbered && `${position}. `}
+          <span lang={headingIsChinese ? "zh" : undefined}>{heading ?? `Chapter ${position}`}</span>
         </h1>
         {tools}
+        {flagged.size > 0 && (
+          <div className="notice flagged-bar" role="status">
+            <Flag className="icon" aria-hidden />
+            <p>
+              {flagged.size} {flagged.size === 1 ? "paragraph" : "paragraphs"} marked as badly translated.
+            </p>
+            <button type="button" className="btn btn-secondary" onClick={() => void retryFlagged()} disabled={retrying}>
+              {retrying ? "Sending" : "Translate again"}
+            </button>
+          </div>
+        )}
         {showChinese && view?.title && rawTitle && (
-          <p className="original mb-8" lang="zh">
-            {rawTitle}
+          <p className={`original mb-8${showPinyin ? " with-pinyin" : ""}`} lang="zh">
+            {chinese(rawTitle)}
           </p>
         )}
 
         {shown.map(({ para, text }) => (
-          <div key={para.id} className="para">
-            <p>{words(text)}</p>
-            {showChinese && (
-              <p className="original" lang="zh">
-                {para.text}
-              </p>
+          <div key={para.id} className={`para${flagged.has(para.id) ? " flagged" : ""}`}>
+            {draft?.id === para.id ? (
+              <form
+                className="stack"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void saveParagraph();
+                }}
+              >
+                <textarea
+                  className="input"
+                  aria-label="English paragraph"
+                  maxLength={5000}
+                  autoFocus
+                  value={draft.text}
+                  onChange={(e) => setDraft({ id: para.id, text: e.target.value })}
+                />
+                {editError && (
+                  <p className="field-error" role="alert">
+                    {editError}
+                  </p>
+                )}
+                <div className="row">
+                  <button type="submit" className="btn btn-secondary">
+                    Save paragraph
+                  </button>
+                  <button type="button" className="btn btn-quiet" onClick={() => setDraft(null)}>
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            ) : showChinese ? (
+              // Each English sentence with its Chinese (and pinyin) right under it.
+              alignSentences(para.text, text).map((bead, i) => (
+                <div key={i} className="bead">
+                  <p>{words(bead.en)}</p>
+                  <p className={`original${showPinyin ? " with-pinyin" : ""}`} lang="zh">
+                    {chinese(bead.zh)}
+                  </p>
+                </div>
+              ))
+            ) : (
+              <p>{words(text)}</p>
+            )}
+            {view?.status === "done" && draft?.id !== para.id && (
+              <button
+                type="button"
+                className="para-flag"
+                aria-pressed={flagged.has(para.id)}
+                aria-label={flagged.has(para.id) ? "Remove the bad translation mark" : "Mark as badly translated"}
+                onClick={() => void toggleFlag(para.id)}
+              >
+                <Flag className="icon" aria-hidden />
+              </button>
+            )}
+            {editMode && draft?.id !== para.id && (
+              <button
+                type="button"
+                className="btn btn-quiet"
+                onClick={() => {
+                  setEditError(null);
+                  // The saved words, without your on-screen name changes.
+                  setDraft({ id: para.id, text });
+                }}
+              >
+                Edit paragraph
+              </button>
             )}
           </div>
         ))}
@@ -250,16 +425,26 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, p
             <Link href={`/read/${nextId}`} className={`btn ${view?.status === "needs_text" ? "btn-secondary" : "btn-primary"}`}>
               Next
             </Link>
-          ) : sourceUrl ? (
-            <a href={sourceUrl} className="btn btn-quiet" rel="noreferrer noopener" target="_blank">
-              Open original
-            </a>
+          ) : hasNextLink ? (
+            <Link
+              href={`/add?novel=${novel.id}&from=${chapterId}`}
+              className={`btn ${view?.status === "needs_text" ? "btn-secondary" : "btn-primary"}`}
+            >
+              Get next chapter
+            </Link>
           ) : (
             <Link href={`/add?novel=${novel.id}`} className="btn btn-quiet">
               Add the next chapter
             </Link>
           )}
         </nav>
+        {sourceUrl && (
+          <p className="hint">
+            <a href={sourceUrl} rel="noreferrer noopener" target="_blank">
+              Open original page
+            </a>
+          </p>
+        )}
         {shown.length > 6 && tools}
       </article>
 
@@ -274,7 +459,7 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, p
       {open === "names" && (
         <NamesDialog novelId={novel.id} rules={rules} terms={terms} onRules={saveRules} onTerm={replaceTerm} onClose={close} />
       )}
-      {open === "wiki" && <WikiDialog novelId={novel.id} terms={terms} start={lookUp} onTerm={replaceTerm} onClose={close} />}
+      {open === "wiki" && <WikiDialog novelId={novel.id} terms={terms} position={position} start={lookUp} onTerm={replaceTerm} onClose={close} />}
     </div>
   );
 }
@@ -366,6 +551,49 @@ function PasteBox({ chapterId, current, onSent }: { chapterId: string; current: 
       </form>
     </Notice>
   );
+}
+
+/** Returns you to where you were in this chapter, and saves your place as you scroll. */
+function useReadingPlace(chapterId: string, saved: number, ready: boolean) {
+  const start = useRef(saved);
+  useEffect(() => {
+    if (!ready) return;
+    const room = () => document.documentElement.scrollHeight - window.innerHeight;
+    const frame = requestAnimationFrame(() => {
+      // Not at the very start or end: there you want the top of the chapter.
+      if (start.current > 2 && start.current < 97 && room() > 0) window.scrollTo(0, (start.current / 100) * room());
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const save = () => {
+      clearTimeout(timer);
+      timer = undefined;
+      if (room() <= 0) return;
+      const percent = Math.min(100, Math.max(0, (window.scrollY / room()) * 100));
+      start.current = percent;
+      // keepalive lets the request finish while the page is closing.
+      void fetch(`/api/chapters/${chapterId}/progress`, {
+        method: "PATCH",
+        keepalive: true,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ percent }),
+      }).catch(() => {});
+    };
+    const onScroll = () => {
+      clearTimeout(timer);
+      timer = setTimeout(save, 1000);
+    };
+    const onHide = () => {
+      if (timer) save();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pagehide", onHide);
+    };
+  }, [chapterId, ready]);
 }
 
 /** The reader bar hides as you scroll down and returns as you scroll up. */

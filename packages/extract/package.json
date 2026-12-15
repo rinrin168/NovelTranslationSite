@@ -1,0 +1,21 @@
+{
+  "name": "@nt/extract",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mozilla/readability": "^0.6.0",
+    "@nt/shared": "workspace:*",
+    "jsdom": "^31.3.0"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0"
+  }
+}

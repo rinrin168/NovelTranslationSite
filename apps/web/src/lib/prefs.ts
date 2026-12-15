@@ -6,6 +6,8 @@ import { useSyncExternalStore } from "react";
 
 export type Theme = "light" | "sepia" | "dark";
 export const SHOW_CHINESE = "reader.showChinese";
+export const SHOW_PINYIN = "reader.showPinyin";
+export const HIDE_SPOILERS = "reader.hideSpoilers";
 
 const CHANGE = "prefs-change";
 const subscribe = (onChange: () => void) => {

@@ -807,3 +807,12 @@ Reader tools: a breadcrumb and a toolbar with Display (typeface, size, width, li
 Novel page: a Characters section (table `characters`, migration 0004) with portrait, name and background; add, edit and remove in a dialog.
 
 Characters is a tab beside Details, not a section above the tabs.
+
+Phase 3, chapter links: the website (not the worker) fetches the page through `packages/extract` and puts the text in the Add page's box to check before translating. The reader offers Get next chapter when a next link was found.
+
+Phase 4: a Glossary tab (add, edit, confirm, remove, CSV in OpenNovel's columns); Edit text in the reader; the place within a chapter is saved; the worker writes a weekly backup to the backups folder (pnpm backup, pnpm restore).
+
+Lore wiki growth: the worker reads each finished chapter once more (`extractLore`, one extra request) and merges characters, places, groups, items and power-system entries into `glossary_terms` (kinds extended in migration 0005). New entries are unconfirmed; existing ones only get a fuller `notes` text. A failure here never fails the translation. `pnpm lore` does the same for chapters translated earlier.
+
+Reading tools (migrations 0006 to 0008): `glossary_terms.first_position` and `lore_history` (spoiler guard for the wiki); `translations.flagged` and `retry` (marked paragraphs, translated again with the rejected text shown to the AI); `reading_log` (a chapter read to 90% counts once a day); `batches` and the `batch` queue (the worker fetches and adds chapters from links, 2.5 seconds apart, using the same safe fetcher and robots.txt rules as a single link). ePub is built on request by `/api/novels/[id]/epub`. Pinyin comes from `pinyin-pro` in the browser.
+
