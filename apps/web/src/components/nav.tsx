@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Library, Plus, Settings } from "lucide-react";
+import { Bookmark, Languages, Library, Plus, Settings } from "lucide-react";
 
 const novelIdFrom = (path: string) => path.match(/^\/novels\/([0-9a-f-]{36})/)?.[1];
 
@@ -20,6 +20,15 @@ export function TopBar() {
         </Link>
         <Link href="/library" className="navlink" aria-current={isLibrary ? "page" : undefined}>
           Library
+        </Link>
+        <Link href="/search" className="navlink" aria-current={path === "/search" ? "page" : undefined}>
+          Search
+        </Link>
+        <Link href="/saved" className="navlink" aria-current={path === "/saved" ? "page" : undefined}>
+          Saved
+        </Link>
+        <Link href="/words" className="navlink" aria-current={path === "/words" ? "page" : undefined}>
+          Words
         </Link>
         <Link href="/settings" className="navlink" aria-current={path === "/settings" ? "page" : undefined}>
           Settings
@@ -45,6 +54,8 @@ export function BottomBar() {
       Icon: Plus,
       current: path === "/add" || path === "/novels/new",
     },
+    { href: "/saved", label: "Saved", Icon: Bookmark, current: path === "/saved" },
+    { href: "/words", label: "Words", Icon: Languages, current: path === "/words" },
     { href: "/settings", label: "Settings", Icon: Settings, current: path === "/settings" },
   ];
   return (

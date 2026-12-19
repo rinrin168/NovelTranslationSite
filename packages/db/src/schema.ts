@@ -12,6 +12,7 @@ import {
   real,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
 import type { Para, TermKind, TranslatedPara, TranslationStatus, Quality } from "@nt/shared";
@@ -134,6 +135,38 @@ export const batches = pgTable("batches", {
   createdAt: createdAt(),
 });
 export type Batch = typeof batches.$inferSelect;
+
+export const vocab = pgTable("vocab", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  word: text("word").notNull().unique(),
+  pinyin: text("pinyin").notNull().default(""),
+  meaning: text("meaning").notNull().default(""),
+  exampleZh: text("example_zh"),
+  exampleEn: text("example_en"),
+  novelId: uuid("novel_id").references(() => novels.id, { onDelete: "set null" }),
+  chapterId: uuid("chapter_id").references(() => chapters.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  dueAt: timestamp("due_at", { withTimezone: true }).notNull().defaultNow(),
+  reps: integer("reps").notNull().default(0),
+  ease: real("ease").notNull().default(2.5),
+  intervalDays: real("interval_days").notNull().default(0),
+});
+export type VocabWord = typeof vocab.$inferSelect;
+
+export const bookmarks = pgTable(
+  "bookmarks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    chapterId: uuid("chapter_id")
+      .notNull()
+      .references(() => chapters.id, { onDelete: "cascade" }),
+    paragraphId: integer("paragraph_id").notNull(),
+    excerpt: text("excerpt").notNull(),
+    note: text("note").notNull().default(""),
+    createdAt: createdAt(),
+  },
+  (t) => [unique("bookmarks_chapter_paragraph").on(t.chapterId, t.paragraphId)],
+);
 
 export const usageEvents = pgTable("usage_events", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),

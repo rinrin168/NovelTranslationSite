@@ -85,7 +85,7 @@ LOCAL_DEV_NO_AUTH=1
 
 1. Push this repository to GitHub and import it in Vercel.
 2. Set **Root Directory** to `apps/web`.
-3. Add the environment variables `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `OWNER_EMAIL`. For `DATABASE_URL`, Supabase's **Transaction pooler** (port 6543) suits Vercel best. Do not add the Gemini key, because the website never calls Gemini.
+3. Add the environment variables `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `OWNER_EMAIL`. For `DATABASE_URL`, Supabase's **Transaction pooler** (port 6543) suits Vercel best. If you use the browser extension online, add `EXTENSION_TOKEN` too. Do not add the Gemini key, because the website never calls Gemini.
 4. Add `https://<your-site>.vercel.app/auth/callback` to Supabase's redirect URLs.
 
 The worker keeps running on your computer with `pnpm worker`. New chapters translate only while it is on.
@@ -146,3 +146,14 @@ After a chapter is translated, the worker reads it once more and adds what it le
 - **ePub:** "Download as ePub" on a novel's page makes a book of its translated chapters, with the cover.
 - **Several chapters at once:** on the add page, "Several chapters" takes one start link and a number (the "next chapter" links are followed) or a list of up to 50 links. The worker fetches them a few seconds apart and queues each translation. It stops, and says why, when a site refuses.
 
+- **Pairs under each sentence:** with the Chinese on, each English sentence has its Chinese (and pinyin) right under it. The translation keeps no record of which sentence became which, so they are matched by length; a few unusual paragraphs may pair slightly off.
+- **Tap a word:** with the Chinese on, tap a Chinese word to see its pinyin and meaning from the offline CC-CEDICT dictionary (no AI request). The text is cut into the longest dictionary words, so a name the dictionary lacks shows its characters one by one. "Save to study" keeps the word with its sentence.
+- **Your words:** the Words page lists the saved words, reviews them with spaced repetition (Again, Good, Easy), and exports them as a text file Anki can import.
+- **Bookmarks:** the bookmark beside a paragraph saves it, with an optional note. The Saved page lists them and each one opens its paragraph in the chapter.
+- **Search:** the Search page finds a name or phrase in the English or the Chinese of every chapter.
+
+The dictionary is CC-CEDICT (https://cc-cedict.org), licensed CC BY-SA 4.0, used through the `cedict-json` package.
+
+## Browser extension
+
+`extension/` holds a small Chrome/Edge extension that sends the chapter page you are reading to your own site, so sites that refuse link fetching (hetushu, 69shuba) still work. Set `EXTENSION_TOKEN` in `apps/web/.env.local`, then follow `extension/README.md`.

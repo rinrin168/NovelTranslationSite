@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import type { Database } from "./queries.ts";
 
 /** In an order that can be put back: a row's parent always comes first. */
-const TABLES = ["settings", "novels", "novel_covers", "chapters", "translations", "glossary_terms", "lore_history", "characters", "reading_log", "usage_events"] as const;
+const TABLES = ["settings", "novels", "novel_covers", "chapters", "translations", "glossary_terms", "lore_history", "characters", "reading_log", "vocab", "bookmarks", "usage_events"] as const;
 type Table = (typeof TABLES)[number];
 
 export type Backup = { version: 1; createdAt: string; tables: Record<Table, Record<string, unknown>[]> };

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getNeighbours, getReaderChapter, listChapters, listGlossary, listLoreHistory, setLastRead } from "@nt/db";
+import { getNeighbours, getReaderChapter, listChapterBookmarks, listChapters, listGlossary, listLoreHistory, setLastRead } from "@nt/db";
 import { isUuid } from "@/lib/api";
 import { requireOwner } from "@/lib/auth";
 import { db } from "@/lib/server";
@@ -13,11 +13,12 @@ export default async function ReadPage(props: PageProps<"/read/[chapterId]">) {
   const found = isUuid(chapterId) ? await getReaderChapter(db(), chapterId) : null;
   if (!found) notFound();
   const { chapter, novel, translation } = found;
-  const [{ previousId, nextId }, chapters, terms, history] = await Promise.all([
+  const [{ previousId, nextId }, chapters, terms, history, bookmarks] = await Promise.all([
     getNeighbours(db(), novel.id, chapter.id),
     listChapters(db(), novel.id),
     listGlossary(db(), novel.id),
     listLoreHistory(db(), novel.id),
+    listChapterBookmarks(db(), chapter.id),
     setLastRead(db(), novel.id, chapter.id),
   ]);
 
@@ -36,6 +37,7 @@ export default async function ReadPage(props: PageProps<"/read/[chapterId]">) {
       nextId={nextId}
       chapters={chapters.map((c) => ({ id: c.id, position: Number(c.position), title: c.translation?.title ?? c.rawTitle }))}
       terms={terms.map((t) => termView(t, history.get(t.id)))}
+      bookmarks={bookmarks}
       initial={translation ? await translationView(chapter, translation) : null}
     />
   );

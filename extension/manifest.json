@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "My Novels: add this chapter",
+  "version": "1.0.0",
+  "description": "Sends the chapter page you are reading to your own My Novels site, to be translated.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Add this chapter to My Novels"
+  },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "optional_host_permissions": ["https://*/*"]
+}

@@ -1,0 +1,15 @@
+:root { color-scheme: light dark; font: 14px/1.45 system-ui, sans-serif; }
+body { margin: 0; min-width: 300px; }
+main { padding: 14px; display: grid; gap: 10px; }
+h1 { margin: 0; font-size: 1.1rem; }
+label { font-weight: 600; }
+input, select, button { font: inherit; padding: 7px 9px; border: 1px solid #8887; border-radius: 6px; width: 100%; box-sizing: border-box; }
+button { cursor: pointer; background: transparent; color: inherit; }
+button.primary { background: #2a7a6a; border-color: #2a7a6a; color: #fff; font-weight: 600; }
+button:disabled { opacity: 0.6; cursor: default; }
+section, form { display: grid; gap: 8px; }
+.hint { margin: 0; font-size: 0.85em; opacity: 0.75; }
+#error { margin: 0; color: #c0392b; }
+#result { margin: 0; }
+summary { cursor: pointer; font-weight: 600; }
+a { color: inherit; }

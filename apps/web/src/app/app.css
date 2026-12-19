@@ -464,8 +464,37 @@
   .tool-row { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: var(--space-4); align-items: center; }
   .tool-row > .segmented, .tool-row > .switch { justify-self: start; }
   .para { position: relative; }
+  .zh-word { cursor: pointer; border-radius: 3px; }
+  .zh-word:hover { background: var(--accent-soft, rgb(127 127 127 / 0.18)); }
+  .zh-word:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 1px; }
+  .word-head { display: flex; align-items: baseline; gap: 0.8em; flex-wrap: wrap; }
+  .word-zh { font: 600 2rem / 1.2 var(--font-zh); }
+  .word-pinyin { color: var(--muted); }
+  .word-meanings { margin: 0.2em 0 0; padding-left: 1.2em; list-style: decimal; }
+  .word-sub { font-size: 0.85em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 0.3em; }
+  .word-credit { font-size: 0.8em; }
+  .word-chars { display: grid; gap: 0.2em; }
+  .review { max-width: 32rem; margin-inline: auto; text-align: center; justify-items: center; }
+  .review-word { font-size: 3.5rem; }
+  .word-list { display: grid; gap: 0.6rem; }
+  .word-list li { display: grid; grid-template-columns: 4.5rem 1fr auto; gap: 0.8rem; align-items: center; }
+  .word-list-zh { font-size: 1.4rem; }
   .bead + .bead { margin-top: 0.9em; }
   .bead > p + p { margin-top: 0.2em; }
+  .para-mark { position: absolute; top: 0; right: -4.2rem; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity 120ms ease-out; }
+  .para:hover .para-mark, .para-mark:focus-visible, .para-mark[aria-pressed="true"] { opacity: 1; }
+  .para-mark[aria-pressed="true"] { color: var(--accent, currentColor); }
+  .para-mark[aria-pressed="true"] .icon { fill: currentColor; }
+  .para.marked { box-shadow: inset 3px 0 0 var(--accent, currentColor); padding-left: 0.6rem; }
+  .para-note { margin-top: 0.4rem; font-size: 0.85em; }
+  @media (hover: none) { .para-mark { opacity: 0.7; } }
+  @media (max-width: 720px) { .para-mark { right: 1.9rem; top: -1.6rem; } }
+  .search-form { margin-bottom: 1rem; }
+  .search-form .input { flex: 1; min-width: 0; }
+  .saved-list mark { background: var(--accent-soft, rgb(255 220 100 / 0.35)); color: inherit; border-radius: 2px; }
+  .saved-list { display: grid; gap: 1.2rem; }
+  .saved-list blockquote { border-left: 3px solid var(--accent, currentColor); padding-left: 0.8rem; margin: 0.4rem 0; }
+  .saved-note { font-style: italic; }
   .para-flag { position: absolute; top: 0; right: -2.2rem; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity 120ms ease-out; }
   .para:hover .para-flag, .para-flag:focus-visible, .para-flag[aria-pressed="true"] { opacity: 1; }
   .para-flag[aria-pressed="true"] { color: var(--danger, #c0392b); }

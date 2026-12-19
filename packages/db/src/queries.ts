@@ -739,3 +739,178 @@ export async function failInterruptedBatches(db: Database) {
     .set({ status: "failed", message: "The worker was stopped. The chapters added so far are kept." })
     .where(inArray(s.batches.status, ["running"]));
 }
+
+// ---- Vocabulary ----------------------------------------------------------------
+
+export async function listVocab(db: Database) {
+  return db.select().from(s.vocab).orderBy(desc(s.vocab.createdAt));
+}
+
+export async function vocabWords(db: Database, words: string[]): Promise<Set<string>> {
+  if (words.length === 0) return new Set();
+  const rows = await db.select({ word: s.vocab.word }).from(s.vocab).where(inArray(s.vocab.word, words));
+  return new Set(rows.map((r) => r.word));
+}
+
+/** Save a word. A word saved before is left as it is. */
+export async function addVocab(
+  db: Database,
+  input: { word: string; pinyin: string; meaning: string; exampleZh?: string | null; exampleEn?: string | null; novelId?: string | null; chapterId?: string | null },
+) {
+  const [row] = await db
+    .insert(s.vocab)
+    .values({
+      word: input.word,
+      pinyin: input.pinyin,
+      meaning: input.meaning,
+      exampleZh: input.exampleZh ?? null,
+      exampleEn: input.exampleEn ?? null,
+      novelId: input.novelId ?? null,
+      chapterId: input.chapterId ?? null,
+    })
+    .onConflictDoNothing()
+    .returning();
+  if (row) return { word: row, existing: false };
+  const [old] = await db.select().from(s.vocab).where(eq(s.vocab.word, input.word));
+  return { word: old, existing: true };
+}
+
+export async function deleteVocab(db: Database, id: string) {
+  const rows = await db.delete(s.vocab).where(eq(s.vocab.id, id)).returning({ id: s.vocab.id });
+  return rows.length > 0;
+}
+
+export type Grade = "again" | "good" | "easy";
+
+/** The next review: "again" is back in ten minutes; "good" and "easy" push it days out and further each time. */
+export function nextReview(card: { reps: number; ease: number; intervalDays: number }, grade: Grade, now = new Date()) {
+  if (grade === "again") {
+    return { reps: 0, ease: Math.max(1.3, card.ease - 0.2), intervalDays: 0, dueAt: new Date(now.getTime() + 10 * 60_000) };
+  }
+  const ease = grade === "easy" ? card.ease + 0.15 : card.ease;
+  const days =
+    card.reps === 0 ? (grade === "easy" ? 3 : 1) : card.reps === 1 ? (grade === "easy" ? 6 : 3) : Math.round(card.intervalDays * ease * (grade === "easy" ? 1.3 : 1));
+  return { reps: card.reps + 1, ease, intervalDays: days, dueAt: new Date(now.getTime() + days * 86_400_000) };
+}
+
+export async function reviewVocab(db: Database, id: string, grade: Grade): Promise<boolean> {
+  const [card] = await db.select().from(s.vocab).where(eq(s.vocab.id, id));
+  if (!card) return false;
+  const next = nextReview({ reps: card.reps, ease: card.ease, intervalDays: card.intervalDays }, grade);
+  await db.update(s.vocab).set(next).where(eq(s.vocab.id, id));
+  return true;
+}
+
+// ---- Bookmarks -----------------------------------------------------------------
+
+export async function listChapterBookmarks(db: Database, chapterId: string) {
+  return db
+    .select({ id: s.bookmarks.id, paragraphId: s.bookmarks.paragraphId, note: s.bookmarks.note })
+    .from(s.bookmarks)
+    .where(eq(s.bookmarks.chapterId, chapterId));
+}
+
+/** Every bookmark, newest first, with the novel and chapter it belongs to. */
+export async function listAllBookmarks(db: Database) {
+  return db
+    .select({
+      id: s.bookmarks.id,
+      paragraphId: s.bookmarks.paragraphId,
+      excerpt: s.bookmarks.excerpt,
+      note: s.bookmarks.note,
+      createdAt: s.bookmarks.createdAt,
+      chapterId: s.chapters.id,
+      position: s.chapters.position,
+      novelId: s.novels.id,
+      novelTitle: s.novels.title,
+    })
+    .from(s.bookmarks)
+    .innerJoin(s.chapters, eq(s.chapters.id, s.bookmarks.chapterId))
+    .innerJoin(s.novels, eq(s.novels.id, s.chapters.novelId))
+    .orderBy(desc(s.bookmarks.createdAt));
+}
+
+/** Bookmark a paragraph. One already there is left as it is. Returns null when the chapter is gone. */
+export async function addBookmark(db: Database, input: { chapterId: string; paragraphId: number; excerpt: string }) {
+  const [chapter] = await db.select({ id: s.chapters.id }).from(s.chapters).where(eq(s.chapters.id, input.chapterId));
+  if (!chapter) return null;
+  await db.insert(s.bookmarks).values(input).onConflictDoNothing();
+  const [row] = await db
+    .select({ id: s.bookmarks.id, note: s.bookmarks.note })
+    .from(s.bookmarks)
+    .where(and(eq(s.bookmarks.chapterId, input.chapterId), eq(s.bookmarks.paragraphId, input.paragraphId)));
+  return row;
+}
+
+export async function setBookmarkNote(db: Database, id: string, note: string): Promise<boolean> {
+  const rows = await db.update(s.bookmarks).set({ note }).where(eq(s.bookmarks.id, id)).returning({ id: s.bookmarks.id });
+  return rows.length > 0;
+}
+
+export async function deleteBookmark(db: Database, id: string): Promise<boolean> {
+  const rows = await db.delete(s.bookmarks).where(eq(s.bookmarks.id, id)).returning({ id: s.bookmarks.id });
+  return rows.length > 0;
+}
+
+// ---- Search ----------------------------------------------------------------------
+
+export type SearchHit = {
+  chapterId: string;
+  position: number;
+  novelId: string;
+  novelTitle: string;
+  paragraphId: number;
+  lang: "en" | "zh";
+  text: string;
+};
+
+/** A word the reader typed, made safe to use inside a LIKE pattern. */
+const likePattern = (query: string) => `%${query.replace(/[\\%_]/g, "\\$&")}%`;
+
+/**
+ * Paragraphs that contain the text, in the English of each chapter's latest finished translation or in its
+ * Chinese. Chapters in reading order, at most `limit` paragraphs.
+ */
+export async function searchParagraphs(db: Database, query: string, opts: { novelId?: string; limit?: number } = {}): Promise<SearchHit[]> {
+  const pattern = likePattern(query);
+  const limit = opts.limit ?? 60;
+  const novelFilter = opts.novelId ? sql`and c.novel_id = ${opts.novelId}` : sql``;
+  const rows = await db.execute<{
+    chapter_id: string;
+    position: string;
+    novel_id: string;
+    novel_title: string;
+    paragraph_id: number;
+    lang: "en" | "zh";
+    text: string;
+  }>(sql`
+    select * from (
+      select c.id as chapter_id, c.position, n.id as novel_id, n.title as novel_title,
+             (p->>'id')::int as paragraph_id, 'en' as lang, p->>'text' as text
+      from translations t
+      join chapters c on c.id = t.chapter_id
+      join novels n on n.id = c.novel_id
+      cross join lateral jsonb_array_elements(t.paragraphs) p
+      where t.status = 'done'
+        and t.version = (select max(version) from translations where chapter_id = t.chapter_id)
+        and p->>'text' ilike ${pattern} ${novelFilter}
+      union all
+      select c.id, c.position, n.id, n.title, (p->>'id')::int, 'zh', p->>'text'
+      from chapters c
+      join novels n on n.id = c.novel_id
+      cross join lateral jsonb_array_elements(c.raw_paragraphs) p
+      where p->>'text' ilike ${pattern} ${novelFilter}
+    ) found
+    order by novel_title, position, paragraph_id, lang
+    limit ${limit}
+  `);
+  return [...rows].map((r) => ({
+    chapterId: r.chapter_id,
+    position: Number(r.position),
+    novelId: r.novel_id,
+    novelTitle: r.novel_title,
+    paragraphId: r.paragraph_id,
+    lang: r.lang,
+    text: r.text,
+  }));
+}

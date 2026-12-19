@@ -3,7 +3,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
-const PUBLIC = ["/login", "/auth/callback"];
+// The extension routes check their own token, because the extension has no sign-in cookie.
+const PUBLIC = ["/login", "/auth/callback", "/api/extension"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

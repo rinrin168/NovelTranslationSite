@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My Novels</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Add this chapter</h1>
+
+      <section id="add" hidden>
+        <label for="novel">Novel</label>
+        <select id="novel"></select>
+        <button id="send" type="button" class="primary">Add this chapter</button>
+        <p id="result" role="status"></p>
+        <div id="after" hidden>
+          <a id="open" href="#" target="_blank" rel="noreferrer">Open in My Novels</a>
+          <button id="next" type="button" hidden>Go to the next chapter</button>
+        </div>
+      </section>
+
+      <details id="settings">
+        <summary>Connection</summary>
+        <form id="form">
+          <label for="server">Your site&rsquo;s address</label>
+          <input id="server" type="url" required placeholder="http://127.0.0.1:3000" />
+          <label for="token">Extension token</label>
+          <input id="token" type="password" required autocomplete="off" />
+          <p class="hint">The same text as EXTENSION_TOKEN in the app&rsquo;s .env.local file.</p>
+          <button type="submit">Save and load novels</button>
+        </form>
+      </details>
+      <p id="error" role="alert"></p>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

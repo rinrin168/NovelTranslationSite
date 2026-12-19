@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Flag, Info, Languages, List, Pencil, SlidersHorizontal, TriangleAlert, Users, WifiOff } from "lucide-react";
+import { ArrowLeft, Bookmark, Flag, Info, Languages, List, Pencil, SlidersHorizontal, TriangleAlert, Users, WifiOff } from "lucide-react";
 import { alignSentences, LIMITS, type Para } from "@nt/shared";
 import { ChapterStatus } from "@/components/chapter-status";
 import { formatTime } from "@/components/states";
-import { PinyinText } from "@/components/pinyin";
+import { ChineseLine } from "@/components/pinyin";
 import { SHOW_CHINESE, SHOW_PINYIN, useStoredFlag } from "@/lib/prefs";
 import { anyOf, renameWith, TYPEFACES, useDisplay, useNameRules } from "@/lib/reader-tools";
 import type { TermView, TranslationView } from "@/lib/views";
 import { ChapterOptions } from "./chapter-options";
+import { WordCard } from "./word-card";
 import { ChaptersDialog, DisplayDialog, NamesDialog, WikiDialog, type ChapterLink } from "./tools";
 
 type Props = {
@@ -27,6 +28,7 @@ type Props = {
   initial: TranslationView | null;
   chapters: ChapterLink[];
   terms: TermView[];
+  bookmarks: { id: string; paragraphId: number; note: string }[];
 };
 
 type Panel = "display" | "chapters" | "names" | "wiki";
@@ -39,7 +41,7 @@ const TOOLS = [
 
 const WORKING = new Set(["queued", "fetching", "translating", "checking"]);
 
-export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, scrollPercent, hasNextLink, previousId, nextId, initial, chapters, terms: initialTerms }: Props) {
+export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, scrollPercent, hasNextLink, previousId, nextId, initial, chapters, terms: initialTerms, bookmarks }: Props) {
   const [view, setView] = useState(initial);
   const [terms, setTerms] = useState(initialTerms);
   const [open, setOpen] = useState<Panel | null>(null);
@@ -53,7 +55,9 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
   const [showChinese, setShowChinese] = useStoredFlag(SHOW_CHINESE, false);
   const [showPinyin, setShowPinyin] = useStoredFlag(SHOW_PINYIN, false);
   const [langOpen, setLangOpen] = useState(false);
-  const chinese = (text: string) => (showPinyin ? <PinyinText text={text} /> : text);
+  // The word the reader tapped, with the sentence it was in.
+  const [picked, setPicked] = useState<{ index: number; zh: string; en: string } | null>(null);
+  const chinese = (zh: string, en = "") => <ChineseLine text={zh} pinyin={showPinyin} onPick={(index) => setPicked({ index, zh, en })} />;
   const [announcement, setAnnouncement] = useState("");
   const barHidden = useHideOnScroll();
   const working = view ? WORKING.has(view.status) : false;
@@ -110,6 +114,42 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
   }
 
   const flagged = new Set(view?.flagged ?? []);
+
+  // Bookmarked paragraphs, with the note on each.
+  const [marks, setMarks] = useState(() => new Map(bookmarks.map((b) => [b.paragraphId, { id: b.id, note: b.note }])));
+  async function toggleBookmark(paraId: number, excerpt: string) {
+    const current = marks.get(paraId);
+    if (current) {
+      const before = marks;
+      setMarks((m) => new Map([...m].filter(([k]) => k !== paraId)));
+      const res = await fetch(`/api/bookmarks/${current.id}`, { method: "DELETE" }).catch(() => null);
+      if (res && !res.ok && res.status !== 404) {
+        setMarks(before);
+        return setAnnouncement("That didn't save. Check your connection and try again.");
+      }
+      return setAnnouncement("Bookmark removed.");
+    }
+    const res = await fetch("/api/bookmarks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chapterId, paragraphId: paraId, excerpt: excerpt.slice(0, 600) }),
+    }).catch(() => null);
+    if (!res?.ok) return setAnnouncement("That didn't save. Check your connection and try again.");
+    const saved: { id: string; note: string } = await res.json();
+    setMarks((m) => new Map(m).set(paraId, saved));
+    setAnnouncement("Paragraph bookmarked.");
+  }
+  async function saveNote(paraId: number, note: string) {
+    const current = marks.get(paraId);
+    if (!current || current.note === note.trim()) return;
+    const res = await fetch(`/api/bookmarks/${current.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ note }),
+    }).catch(() => null);
+    if (!res?.ok) return setAnnouncement("The note didn't save. Check your connection and try again.");
+    setMarks((m) => new Map(m).set(paraId, { ...current, note: note.trim() }));
+  }
 
   async function toggleFlag(paraId: number) {
     if (!view) return;
@@ -302,7 +342,7 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
         )}
 
         {shown.map(({ para, text }) => (
-          <div key={para.id} className={`para${flagged.has(para.id) ? " flagged" : ""}`}>
+          <div key={para.id} id={`p${para.id}`} className={`para${flagged.has(para.id) ? " flagged" : ""}${marks.has(para.id) ? " marked" : ""}`}>
             {draft?.id === para.id ? (
               <form
                 className="stack"
@@ -339,12 +379,34 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
                 <div key={i} className="bead">
                   <p>{words(bead.en)}</p>
                   <p className={`original${showPinyin ? " with-pinyin" : ""}`} lang="zh">
-                    {chinese(bead.zh)}
+                    {chinese(bead.zh, bead.en)}
                   </p>
                 </div>
               ))
             ) : (
               <p>{words(text)}</p>
+            )}
+            {view?.status === "done" && draft?.id !== para.id && (
+              <button
+                type="button"
+                className="para-mark"
+                aria-pressed={marks.has(para.id)}
+                aria-label={marks.has(para.id) ? "Remove the bookmark" : "Bookmark this paragraph"}
+                onClick={() => void toggleBookmark(para.id, text)}
+              >
+                <Bookmark className="icon" aria-hidden />
+              </button>
+            )}
+            {marks.has(para.id) && draft?.id !== para.id && (
+              <input
+                className="input para-note"
+                aria-label="Note for this bookmark"
+                placeholder="Add a note"
+                maxLength={1000}
+                defaultValue={marks.get(para.id)?.note}
+                onBlur={(e) => void saveNote(para.id, e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              />
             )}
             {view?.status === "done" && draft?.id !== para.id && (
               <button
@@ -459,6 +521,7 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
       {open === "names" && (
         <NamesDialog novelId={novel.id} rules={rules} terms={terms} onRules={saveRules} onTerm={replaceTerm} onClose={close} />
       )}
+      {picked && <WordCard index={picked.index} zh={picked.zh} en={picked.en} novelId={novel.id} chapterId={chapterId} onClose={() => setPicked(null)} />}
       {open === "wiki" && <WikiDialog novelId={novel.id} terms={terms} position={position} start={lookUp} onTerm={replaceTerm} onClose={close} />}
     </div>
   );
@@ -561,7 +624,10 @@ function useReadingPlace(chapterId: string, saved: number, ready: boolean) {
     const room = () => document.documentElement.scrollHeight - window.innerHeight;
     const frame = requestAnimationFrame(() => {
       // Not at the very start or end: there you want the top of the chapter.
-      if (start.current > 2 && start.current < 97 && room() > 0) window.scrollTo(0, (start.current / 100) * room());
+      // A link to a saved passage (#p3) goes to that paragraph instead.
+      const target = window.location.hash.length > 1 ? document.getElementById(window.location.hash.slice(1)) : null;
+      if (target) target.scrollIntoView({ block: "center" });
+      else if (start.current > 2 && start.current < 97 && room() > 0) window.scrollTo(0, (start.current / 100) * room());
     });
     let timer: ReturnType<typeof setTimeout> | undefined;
     const save = () => {

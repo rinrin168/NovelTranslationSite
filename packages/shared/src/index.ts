@@ -212,6 +212,26 @@ export const CreateBatchBody = z
     path: ["urls"],
   });
 
+export const AddVocabBody = z.object({
+  word: z.string().trim().min(1).max(30),
+  pinyin: z.string().trim().max(200).default(""),
+  meaning: z.string().trim().max(600).default(""),
+  exampleZh: z.string().trim().max(500).optional(),
+  exampleEn: z.string().trim().max(800).optional(),
+  novelId: uuid.optional(),
+  chapterId: uuid.optional(),
+});
+
+export const AddBookmarkBody = z.object({
+  chapterId: uuid,
+  paragraphId: z.number().int().min(0).max(100000),
+  excerpt: z.string().trim().min(1).max(600),
+});
+
+export const BookmarkNoteBody = z.object({ note: z.string().trim().max(1000) });
+
+export const ReviewBody = z.object({ grade: z.enum(["again", "good", "easy"]) });
+
 export const FlagBody = z.object({ paragraphId: z.number().int().positive(), flagged: z.boolean() });
 
 export const EditParagraphBody = z.object({
@@ -225,4 +245,5 @@ export const CharacterBody = z.object({
 });
 
 export * from "./align.ts";
+export * from "./pinyin-tones.ts";
 export * from "./glossary-csv.ts";

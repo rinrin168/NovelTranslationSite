@@ -16,6 +16,7 @@
     "@nt/translate": "workspace:*",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
+    "cedict-json": "^1.3.20251213",
     "fflate": "^0.8.4",
     "lucide-react": "^1.88.0",
     "next": "16.5.0",
