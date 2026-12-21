@@ -18,7 +18,9 @@ export function createDb(url = process.env.DATABASE_URL, options: { max?: number
   if (!url) throw new Error("DATABASE_URL is missing. Copy .env.example to .env and fill it in.");
   // DATABASE_POOL_MAX caps connections per process (Supabase's free plan allows only a few).
   const max = Number(process.env.DATABASE_POOL_MAX) || options.max || 5;
-  const client = postgres(url, { max, prepare: false, idle_timeout: 20, max_lifetime: 300, connect_timeout: 10, onnotice: () => {} });
+  const client = postgres(url, { max, prepare: false, idle_timeout: 20, max_lifetime: 300, connect_timeout: 10,
+    // Supabase's transaction pooler stalls when queries are sent down one connection back to back.
+    max_pipeline: 1, onnotice: () => {} });
   return drizzle(client, { schema });
 }
 export { exportAll, restoreAll, type Backup } from "./backup.ts";

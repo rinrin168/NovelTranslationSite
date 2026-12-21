@@ -138,6 +138,60 @@ export async function listChapters(db: Database, novelId: string): Promise<Chapt
   }));
 }
 
+/** What a chapter list shows: no chapter text, so a book with hundreds of chapters stays quick to load. */
+export type ChapterHead = {
+  id: string;
+  position: number;
+  rawTitle: string | null;
+  translation: { id: string; status: s.Translation["status"]; title: string | null; errorCode: string | null } | null;
+};
+
+export async function listChapterHeads(db: Database, novelId: string): Promise<ChapterHead[]> {
+  const chapters = await db
+    .select({ id: s.chapters.id, position: s.chapters.position, rawTitle: s.chapters.rawTitle })
+    .from(s.chapters)
+    .where(eq(s.chapters.novelId, novelId))
+    .orderBy(asc(s.chapters.position));
+  if (chapters.length === 0) return [];
+  const rows = await db
+    .selectDistinctOn([s.translations.chapterId], {
+      id: s.translations.id,
+      chapterId: s.translations.chapterId,
+      status: s.translations.status,
+      title: s.translations.title,
+      errorCode: s.translations.errorCode,
+    })
+    .from(s.translations)
+    .where(
+      inArray(
+        s.translations.chapterId,
+        chapters.map((c) => c.id),
+      ),
+    )
+    .orderBy(s.translations.chapterId, desc(s.translations.version));
+  const latest = new Map(rows.map((r) => [r.chapterId, r]));
+  return chapters.map((c) => {
+    const t = latest.get(c.id);
+    return {
+      id: c.id,
+      position: Number(c.position),
+      rawTitle: c.rawTitle,
+      translation: t ? { id: t.id, status: t.status, title: t.title, errorCode: t.errorCode } : null,
+    };
+  });
+}
+
+/** The text of just these chapters, to count how far a translation has got. */
+export async function chapterTexts(db: Database, chapterIds: string[]) {
+  if (chapterIds.length === 0) return new Map<string, { raw: Para[]; translated: { id: number }[] }>();
+  const raws = await db
+    .select({ id: s.chapters.id, raw: s.chapters.rawParagraphs })
+    .from(s.chapters)
+    .where(inArray(s.chapters.id, chapterIds));
+  const latest = await latestTranslations(db, chapterIds);
+  return new Map(raws.map((r) => [r.id, { raw: r.raw, translated: latest.get(r.id)?.paragraphs ?? [] }]));
+}
+
 async function latestTranslations(db: Database, chapterIds: string[]) {
   const rows = await db
     .selectDistinctOn([s.translations.chapterId])

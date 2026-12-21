@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getNovel, latestBatch, listChapters } from "@nt/db";
+import { getNovel, latestBatch, listChapterHeads } from "@nt/db";
 import { Meter } from "@/components/meter";
 import { Spine } from "@/components/spine";
 import { isUuid } from "@/lib/api";
@@ -16,7 +16,7 @@ export default async function NovelLayout(props: LayoutProps<"/novels/[id]">) {
   const { id } = await props.params;
   const novel = isUuid(id) ? await getNovel(db(), id) : null;
   if (!novel) notFound();
-  const [chapters, batch] = await Promise.all([listChapters(db(), id), latestBatch(db(), id)]);
+  const [chapters, batch] = await Promise.all([listChapterHeads(db(), id), latestBatch(db(), id)]);
   const current = chapters.find((c) => c.id === novel.lastReadChapterId);
 
   let action = { href: `/add?novel=${id}`, label: "Add chapter" };

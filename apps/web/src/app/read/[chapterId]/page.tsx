@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getNeighbours, getReaderChapter, listChapterBookmarks, listChapters, listGlossary, listLoreHistory, setLastRead } from "@nt/db";
+import { getNeighbours, getReaderChapter, listChapterBookmarks, listChapterHeads, listGlossary, listLoreHistory, setLastRead } from "@nt/db";
 import { isUuid } from "@/lib/api";
 import { requireOwner } from "@/lib/auth";
 import { db } from "@/lib/server";
@@ -15,7 +15,7 @@ export default async function ReadPage(props: PageProps<"/read/[chapterId]">) {
   const { chapter, novel, translation } = found;
   const [{ previousId, nextId }, chapters, terms, history, bookmarks] = await Promise.all([
     getNeighbours(db(), novel.id, chapter.id),
-    listChapters(db(), novel.id),
+    listChapterHeads(db(), novel.id),
     listGlossary(db(), novel.id),
     listLoreHistory(db(), novel.id),
     listChapterBookmarks(db(), chapter.id),

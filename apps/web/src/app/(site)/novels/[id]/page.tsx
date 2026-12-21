@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getNovel, listChapters } from "@nt/db";
+import { chapterTexts, getNovel, listChapterHeads } from "@nt/db";
 import { pacificDay } from "@nt/shared";
 import { chapterProgress } from "@nt/translate";
 import { ChapterStatus } from "@/components/chapter-status";
@@ -11,9 +11,14 @@ import { ScrollToCurrent } from "./scroll-to-current";
 export default async function ChaptersTab(props: PageProps<"/novels/[id]">) {
   const { id } = await props.params;
   if (!isUuid(id)) return null;
-  const [novel, chapters] = await Promise.all([getNovel(db(), id), listChapters(db(), id)]);
+  const [novel, chapters] = await Promise.all([getNovel(db(), id), listChapterHeads(db(), id)]);
   if (!novel) return null;
 
+  // Full text only for chapters still being translated, to show "3 of 5".
+  const texts = await chapterTexts(
+    db(),
+    chapters.filter((c) => c.translation && c.translation.status !== "done").map((c) => c.id),
+  );
   if (chapters.length === 0) {
     return (
       <div className="empty">
@@ -31,7 +36,8 @@ export default async function ChaptersTab(props: PageProps<"/novels/[id]">) {
           const t = c.translation;
           const title = t?.title ?? c.rawTitle;
           const isEnglish = Boolean(t?.title);
-          const progress = t ? chapterProgress(c.rawTitle, c.rawParagraphs, t.paragraphs, t.title) : { done: 0, total: 0 };
+          const text = texts.get(c.id);
+          const progress = t && text ? chapterProgress(c.rawTitle, text.raw, text.translated, t.title) : { done: 0, total: 0 };
           const waiting = t?.status === "queued" && t.errorCode === "daily_limit";
           const current = c.id === novel.lastReadChapterId;
           return (
