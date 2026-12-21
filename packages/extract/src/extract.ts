@@ -1,6 +1,8 @@
+/// <reference lib="dom" />
+/// <reference lib="dom.iterable" />
 // Finds the chapter in a page. Only plain text leaves this file; the site's HTML is never shown.
 import { Readability } from "@mozilla/readability";
-import { JSDOM, VirtualConsole } from "jsdom";
+import { parseHTML } from "linkedom";
 import { chineseShare, LIMITS } from "@nt/shared";
 import { FetchError } from "./errors.ts";
 
@@ -61,29 +63,24 @@ function pickTitle(document: Document, fallback: string | undefined): string | n
 }
 
 export function extractChapter(html: string, pageUrl: string): Chapter {
-  // No scripts run and nothing else is downloaded: these are jsdom's defaults.
-  const { window } = new JSDOM(html, { url: pageUrl, virtualConsole: new VirtualConsole() });
-  try {
-    const { document } = window;
-    // Read these first: Readability rearranges the page.
-    const nextUrl = nextLink(document, pageUrl);
-    const heading = document.querySelector("h1")?.textContent?.trim();
-    const title = pickTitle(document, heading);
-    const article = new Readability<Node>(document, { serializer: (node) => node }).parse();
-    const content = article?.content as Element | null | undefined;
-    let paragraphs = content ? lines(content) : [];
-    if (title && paragraphs[0]?.replace(/\s+/g, " ") === title) paragraphs = paragraphs.slice(1);
+  // A light HTML parser: no scripts run and nothing else is downloaded.
+  const { document } = parseHTML(html) as unknown as { document: Document };
+  // Read these first: Readability rearranges the page.
+  const nextUrl = nextLink(document, pageUrl);
+  const heading = document.querySelector("h1")?.textContent?.trim();
+  const title = pickTitle(document, heading);
+  const article = new Readability<Node>(document, { serializer: (node) => node }).parse();
+  const content = article?.content as Element | null | undefined;
+  let paragraphs = content ? lines(content) : [];
+  if (title && paragraphs[0]?.replace(/\s+/g, " ") === title) paragraphs = paragraphs.slice(1);
 
-    const text = paragraphs.join("");
-    const linked = content ? [...content.querySelectorAll("a")].reduce((n, a) => n + (a.textContent?.trim().length ?? 0), 0) : 0;
-    if (text.length < 200 || linked > text.length / 2 || chineseShare(text) < 0.5) {
-      throw new FetchError("unreadable_page", "No full chapter was found on that page.");
-    }
-    if (text.length > LIMITS.maxChapterChars) {
-      throw new FetchError("too_long", "That page is over 30,000 characters. Paste it in two parts.");
-    }
-    return { title, paragraphs, nextUrl };
-  } finally {
-    window.close();
+  const text = paragraphs.join("");
+  const linked = content ? [...content.querySelectorAll("a")].reduce((n, a) => n + (a.textContent?.trim().length ?? 0), 0) : 0;
+  if (text.length < 200 || linked > text.length / 2 || chineseShare(text) < 0.5) {
+    throw new FetchError("unreadable_page", "No full chapter was found on that page.");
   }
+  if (text.length > LIMITS.maxChapterChars) {
+    throw new FetchError("too_long", "That page is over 30,000 characters. Paste it in two parts.");
+  }
+  return { title, paragraphs, nextUrl };
 }

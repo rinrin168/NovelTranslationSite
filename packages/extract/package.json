@@ -13,9 +13,6 @@
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
     "@nt/shared": "workspace:*",
-    "jsdom": "^31.3.0"
-  },
-  "devDependencies": {
-    "@types/jsdom": "^30.0.0"
+    "linkedom": "^0.18.15"
   }
 }
