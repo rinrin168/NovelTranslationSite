@@ -86,7 +86,7 @@ LOCAL_DEV_NO_AUTH=1
 1. Push this repository to GitHub and import it in Vercel.
 2. Set **Root Directory** to `apps/web`.
 3. Add the environment variables `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `OWNER_EMAIL`. For `DATABASE_URL`, Supabase's **Transaction pooler** (port 6543) suits Vercel best. If you use the browser extension online, add `EXTENSION_TOKEN` too. Do not add the Gemini key, because the website never calls Gemini.
-4. Add `https://<your-site>.vercel.app/auth/callback` to Supabase's redirect URLs.
+4. Sign-in is email and password. In Supabase open Authentication, then Users, and add a user with your `OWNER_EMAIL` and a password (tick auto-confirm). Only that address can sign in.
 
 The worker keeps running on your computer with `pnpm worker`. New chapters translate only while it is on.
 

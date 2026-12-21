@@ -2,25 +2,17 @@
 
 import { useActionState } from "react";
 import { TriangleAlert } from "lucide-react";
-import { sendSignInLink, type SignInState } from "./actions";
+import { signIn, type SignInState } from "./actions";
 
 export function SignInForm({ expired }: { expired: boolean }) {
-  const [state, action, pending] = useActionState<SignInState, FormData>(sendSignInLink, {});
-
-  if (state.sent) {
-    return (
-      <p className="mt-6" role="status">
-        Check your email for the link.
-      </p>
-    );
-  }
+  const [state, action, pending] = useActionState<SignInState, FormData>(signIn, {});
 
   return (
     <form action={action} className="stack mt-6" noValidate>
       {expired && (
         <div className="notice notice-warn" role="status">
           <TriangleAlert className="icon" aria-hidden />
-          <p>That link has expired or isn&rsquo;t for this site. Ask for a new one.</p>
+          <p>That sign-in isn&rsquo;t valid for this site. Sign in again.</p>
         </div>
       )}
       <div className="field">
@@ -32,18 +24,29 @@ export function SignInForm({ expired }: { expired: boolean }) {
           autoComplete="email"
           className="input"
           defaultValue={state.email}
+          required
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="password">Password</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          className="input"
           aria-invalid={state.error ? true : undefined}
-          aria-describedby={state.error ? "email-error" : undefined}
+          aria-describedby={state.error ? "sign-in-error" : undefined}
           required
         />
         {state.error && (
-          <p id="email-error" className="field-error">
+          <p id="sign-in-error" className="field-error" role="alert">
             {state.error}
           </p>
         )}
       </div>
       <button type="submit" className="btn btn-primary" disabled={pending}>
-        {pending ? "Sending the link" : "Email me a sign-in link"}
+        {pending ? "Signing in" : "Sign in"}
       </button>
     </form>
   );
