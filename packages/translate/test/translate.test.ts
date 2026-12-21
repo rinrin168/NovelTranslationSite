@@ -244,13 +244,22 @@ describe("geminiProvider", () => {
     await expect(p.complete(req)).rejects.toBeInstanceOf(DailyLimitError);
   });
 
-  it("waits and retries when busy, at most three times", async () => {
-    const sleep = vi.fn(async () => {});
+  it("waits briefly and tries up to five times when Google is overloaded", async () => {
+    const sleep = vi.fn(async (_seconds: number) => {});
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ error: { message: "busy" } }), { status: 503 }));
     const p = geminiProvider("key", { fetch: fetchMock, sleep });
     await expect(p.complete(req)).rejects.toBeInstanceOf(StopError);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(sleep.mock.calls.map((c) => c[0])).toEqual([10, 20, 30, 40]);
+  });
+
+  it("waits a full minute and tries three times when sending too fast", async () => {
+    const sleep = vi.fn(async (_seconds: number) => {});
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ error: { message: "slow down" } }), { status: 429 }));
+    const p = geminiProvider("key", { fetch: fetchMock, sleep });
+    await expect(p.complete(req)).rejects.toBeInstanceOf(StopError);
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(sleep).toHaveBeenCalledTimes(2);
+    expect(sleep.mock.calls.map((c) => c[0])).toEqual([60, 60]);
   });
 
   it("refuses to start without a key", () => {

@@ -101,11 +101,16 @@ export function geminiProvider(apiKey: string | undefined, hooks: GeminiHooks = 
 
         const message: string = body?.error?.message ?? `error ${res.status}`;
         const daily = /PerDay/i.test(JSON.stringify(body));
-        const busy = res.status === 429 || res.status >= 500;
+        // Too many requests from us (429) needs a full minute. A spike of demand on Google's side (5xx)
+        // usually clears in seconds, so wait briefly and try more times.
+        const tooFast = res.status === 429;
+        const overloaded = res.status >= 500;
         if (daily) throw new DailyLimitError();
-        if (!busy || tries >= 3) throw new StopError(`Gemini said: ${message}`);
-        log("Gemini is busy. Waiting 60 seconds.");
-        await sleep(60);
+        const maxTries = overloaded ? 5 : 3;
+        if (!(tooFast || overloaded) || tries >= maxTries) throw new StopError(`Gemini said: ${message}`);
+        const wait = tooFast ? 60 : tries * 10;
+        log(`Gemini is busy. Waiting ${wait} seconds.`);
+        await sleep(wait);
       }
     },
   };
