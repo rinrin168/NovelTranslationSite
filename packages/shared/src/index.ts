@@ -222,6 +222,31 @@ export const AddVocabBody = z.object({
   chapterId: uuid.optional(),
 });
 
+export const MAX_IMPORT_CHAPTERS_PER_REQUEST = 50;
+
+export const ImportNovelBody = z.object({
+  title: z.string().trim().min(1, "Enter a title.").max(200),
+  originalTitle: z.string().trim().max(200).optional(),
+  /** An English book, read as it is. */
+  asIs: z.boolean(),
+});
+
+export const ImportChaptersBody = z.object({
+  chapters: z
+    .array(
+      z.object({
+        title: z.string().trim().max(500),
+        paragraphs: z.array(z.string().max(60_000)).min(1).max(20_000),
+      }),
+    )
+    .min(1)
+    .max(MAX_IMPORT_CHAPTERS_PER_REQUEST),
+  /** How many of these chapters to queue for translation now. */
+  translateFirst: z.number().int().min(0).max(MAX_IMPORT_CHAPTERS_PER_REQUEST),
+});
+
+export const TranslateNextBody = z.object({ count: z.number().int().min(1).max(100) });
+
 export const AddBookmarkBody = z.object({
   chapterId: uuid,
   paragraphId: z.number().int().min(0).max(100000),
@@ -245,5 +270,6 @@ export const CharacterBody = z.object({
 });
 
 export * from "./align.ts";
+export * from "./book.ts";
 export * from "./pinyin-tones.ts";
 export * from "./glossary-csv.ts";

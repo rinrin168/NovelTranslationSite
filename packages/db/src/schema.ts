@@ -31,6 +31,8 @@ export const novels = pgTable("novels", {
   originalTitle: text("original_title"),
   sourceLang: text("source_lang").$type<"zh" | "ja" | "ko">().notNull(),
   sourceHost: text("source_host"),
+  // Imported in English: read as it is, with nothing to translate.
+  asIs: boolean("as_is").notNull().default(false),
   styleNotes: text("style_notes"),
   lastReadChapterId: uuid("last_read_chapter_id"),
   description: text("description"),

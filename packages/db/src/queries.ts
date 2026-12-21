@@ -62,7 +62,7 @@ export async function getNovel(db: Database, id: string) {
 
 export async function createNovel(
   db: Database,
-  input: { title: string; originalTitle?: string | null; styleNotes?: string | null; description?: string | null },
+  input: { title: string; originalTitle?: string | null; styleNotes?: string | null; description?: string | null; asIs?: boolean },
 ) {
   const [row] = await db
     .insert(s.novels)
@@ -72,6 +72,7 @@ export async function createNovel(
       styleNotes: input.styleNotes || null,
       description: input.description || null,
       sourceLang: "zh",
+      asIs: input.asIs ?? false,
     })
     .returning();
   return row;
@@ -913,4 +914,98 @@ export async function searchParagraphs(db: Database, query: string, opts: { nove
     lang: r.lang,
     text: r.text,
   }));
+}
+
+// ---- Imported books ----------------------------------------------------------------
+
+export type ImportedChapter = { title: string; paragraphs: string[] };
+
+/**
+ * Add the chapters of an imported book to a novel, in order. In a book read as it is (English), each chapter is
+ * saved already finished. Otherwise the first `translateFirst` chapters are queued for translation and the
+ * rest wait, with no translation, until the reader asks for them. Returns the translations to queue.
+ */
+export async function addImportedChapters(
+  db: Database,
+  input: { novelId: string; chapters: ImportedChapter[]; translateFirst: number },
+): Promise<{ added: number; queue: string[] } | null> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select 1 from novels where id = ${input.novelId} for update`);
+    const [novel] = await tx.select({ asIs: s.novels.asIs }).from(s.novels).where(eq(s.novels.id, input.novelId));
+    if (!novel) return null;
+    const [{ next }] = await tx
+      .select({ next: sql<string>`coalesce(floor(max(${s.chapters.position})), 0) + 1` })
+      .from(s.chapters)
+      .where(eq(s.chapters.novelId, input.novelId));
+    const start = Number(next);
+    const prepared = input.chapters.map((c, i) => {
+      const paragraphs: Para[] = c.paragraphs.map((text, id) => ({ id: id + 1, text }));
+      return { paragraphs, title: cleanChapterTitle(c.title), position: String(start + i) };
+    });
+    // All chapters in one statement, and all translations in another: one trip to the database each.
+    const rows = await tx
+      .insert(s.chapters)
+      .values(
+        prepared.map((c) => ({
+          novelId: input.novelId,
+          position: c.position,
+          rawTitle: c.title,
+          rawParagraphs: c.paragraphs,
+          rawHash: hashParagraphs(c.paragraphs),
+        })),
+      )
+      .returning({ id: s.chapters.id, position: s.chapters.position });
+    // Back in the order they were given.
+    const idAt = new Map(rows.map((r) => [Number(r.position), r.id]));
+    const queue: string[] = [];
+    if (novel.asIs) {
+      await tx.insert(s.translations).values(
+        prepared.map((c, i) => ({
+          chapterId: idAt.get(start + i)!,
+          status: "done" as const,
+          model: "imported",
+          title: c.title,
+          paragraphs: c.paragraphs.map((p) => ({ ...p, edited: false })),
+          finishedAt: new Date(),
+        })),
+      );
+    } else if (input.translateFirst > 0) {
+      const queued = await tx
+        .insert(s.translations)
+        .values(prepared.slice(0, input.translateFirst).map((_, i) => ({ chapterId: idAt.get(start + i)!, status: "queued" as const })))
+        .returning({ id: s.translations.id });
+      queue.push(...queued.map((t) => t.id));
+    }
+    return { added: input.chapters.length, queue };
+  });
+}
+
+/** Start translating a chapter that has no translation yet. Null when it has one or does not exist. */
+export async function startTranslation(db: Database, chapterId: string, quality: Quality = "standard"): Promise<string | null> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select 1 from chapters where id = ${chapterId} for update`);
+    const [chapter] = await tx.select({ id: s.chapters.id }).from(s.chapters).where(eq(s.chapters.id, chapterId));
+    if (!chapter || (await latestTranslations(tx, [chapterId])).has(chapterId)) return null;
+    const [t] = await tx.insert(s.translations).values({ chapterId, quality, status: "queued" }).returning({ id: s.translations.id });
+    return t.id;
+  });
+}
+
+/** Start translating the next `count` chapters of a novel that have none yet, in reading order. */
+export async function startNextTranslations(db: Database, novelId: string, count: number): Promise<string[]> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select 1 from novels where id = ${novelId} for update`);
+    const rows = await tx
+      .select({ id: s.chapters.id })
+      .from(s.chapters)
+      .where(and(eq(s.chapters.novelId, novelId), sql`not exists (select 1 from translations t where t.chapter_id = ${s.chapters.id})`))
+      .orderBy(asc(s.chapters.position))
+      .limit(count);
+    if (rows.length === 0) return [];
+    const made = await tx
+      .insert(s.translations)
+      .values(rows.map((row) => ({ chapterId: row.id, status: "queued" as const })))
+      .returning({ id: s.translations.id });
+    return made.map((t) => t.id);
+  });
 }

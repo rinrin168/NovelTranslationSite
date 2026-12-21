@@ -9,6 +9,7 @@ import { db } from "@/lib/server";
 import { BatchProgress } from "./batch-progress";
 import { Description } from "./description";
 import { Tabs } from "./tabs";
+import { TranslateNext } from "./translate-next";
 
 /** Novel, at /novels/[id]. Main action: Continue chapter 48, or Start reading. */
 export default async function NovelLayout(props: LayoutProps<"/novels/[id]">) {
@@ -41,6 +42,9 @@ export default async function NovelLayout(props: LayoutProps<"/novels/[id]">) {
         <Link href={action.href} className="btn btn-primary">
           {action.label}
         </Link>
+        {!novel.asIs && chapters.some((c) => !c.translation) && (
+          <TranslateNext novelId={id} waiting={chapters.filter((c) => !c.translation).length} />
+        )}
         {chapters.some((c) => c.translation?.status === "done") && (
           <a href={`/api/novels/${id}/epub`} className="btn btn-secondary" download>
             Download as ePub

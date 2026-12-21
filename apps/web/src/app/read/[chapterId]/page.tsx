@@ -38,6 +38,7 @@ export default async function ReadPage(props: PageProps<"/read/[chapterId]">) {
       chapters={chapters.map((c) => ({ id: c.id, position: Number(c.position), title: c.translation?.title ?? c.rawTitle }))}
       terms={terms.map((t) => termView(t, history.get(t.id)))}
       bookmarks={bookmarks}
+      asIs={novel.asIs}
       initial={translation ? await translationView(chapter, translation) : null}
     />
   );

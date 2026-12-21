@@ -59,9 +59,14 @@ export default async function LibraryPage(props: PageProps<"/library">) {
         <p className="muted">
           {novels.length} {novels.length === 1 ? "novel" : "novels"} · {chapters} {chapters === 1 ? "chapter" : "chapters"}
         </p>
-        <Link href="/search" className="navlink">
-          Search the chapters
-        </Link>
+        <p className="row">
+          <Link href="/search" className="navlink">
+            Search the chapters
+          </Link>
+          <Link href="/import" className="navlink">
+            Import a PDF or ePub
+          </Link>
+        </p>
       </header>
       {resume && (
         <section className="resume" aria-labelledby="resume-title">

@@ -496,6 +496,8 @@
   .search-form { margin-bottom: 1rem; }
   .search-form .input { flex: 1; min-width: 0; }
   .saved-list mark { background: var(--accent-soft, rgb(255 220 100 / 0.35)); color: inherit; border-radius: 2px; }
+  .import-list { padding-left: 1.4rem; list-style: decimal; }
+  .choice { display: flex; gap: 0.5rem; align-items: center; }
   .saved-list { display: grid; gap: 1.2rem; }
   .saved-list blockquote { border-left: 3px solid var(--accent, currentColor); padding-left: 0.8rem; margin: 0.4rem 0; }
   .saved-note { font-style: italic; }

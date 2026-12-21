@@ -29,6 +29,8 @@ type Props = {
   chapters: ChapterLink[];
   terms: TermView[];
   bookmarks: { id: string; paragraphId: number; note: string }[];
+  /** An imported English book: nothing to translate and no Chinese to show. */
+  asIs: boolean;
 };
 
 type Panel = "display" | "chapters" | "names" | "wiki";
@@ -41,7 +43,7 @@ const TOOLS = [
 
 const WORKING = new Set(["queued", "fetching", "translating", "checking"]);
 
-export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, scrollPercent, hasNextLink, previousId, nextId, initial, chapters, terms: initialTerms, bookmarks }: Props) {
+export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, scrollPercent, hasNextLink, previousId, nextId, initial, chapters, terms: initialTerms, bookmarks, asIs }: Props) {
   const [view, setView] = useState(initial);
   const [terms, setTerms] = useState(initialTerms);
   const [open, setOpen] = useState<Panel | null>(null);
@@ -52,7 +54,8 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
   const [display, saveDisplay] = useDisplay();
   const [rules, saveRules] = useNameRules(novel.id);
   const [offline, setOffline] = useState(false);
-  const [showChinese, setShowChinese] = useStoredFlag(SHOW_CHINESE, false);
+  const [chineseWanted, setShowChinese] = useStoredFlag(SHOW_CHINESE, false);
+  const showChinese = chineseWanted && !asIs;
   const [showPinyin, setShowPinyin] = useStoredFlag(SHOW_PINYIN, false);
   const [langOpen, setLangOpen] = useState(false);
   // The word the reader tapped, with the sentence it was in.
@@ -265,6 +268,7 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
         </Link>
         <p className="muted">{novel.title}</p>
         <div className="flex">
+          {!asIs && (
           <div className="lang-menu" onKeyDown={(e) => e.key === "Escape" && setLangOpen(false)}>
             <button
               type="button"
@@ -302,12 +306,15 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
               </div>
             )}
           </div>
-          <ChapterOptions
-            chapterId={chapterId}
-            sourceUrl={sourceUrl}
-            originalText={[rawTitle, ...raw.map((p) => p.text)].filter(Boolean).join("\n")}
-            busyTranslating={Boolean(view && ["fetching", "translating", "checking"].includes(view.status))}
-          />
+          )}
+          {!asIs && (
+            <ChapterOptions
+              chapterId={chapterId}
+              sourceUrl={sourceUrl}
+              originalText={[rawTitle, ...raw.map((p) => p.text)].filter(Boolean).join("\n")}
+              busyTranslating={Boolean(view && ["fetching", "translating", "checking"].includes(view.status))}
+            />
+          )}
         </div>
       </header>
 
@@ -464,7 +471,7 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
           )}
           {view?.status === "failed" && <FailedNotice view={view} onRetry={setView} />}
           {view?.status === "needs_text" && <PasteBox chapterId={chapterId} onSent={setView} current={view} />}
-          {!view && <Notice kind="warn">This chapter has no translation yet.</Notice>}
+          {!view && <StartTranslation chapterId={chapterId} onStarted={setView} />}
           {view?.status === "done" && view.warnings.length > 0 && (
             <Notice kind="info">
               The translation check noted: {view.warnings.slice(0, 3).join("; ")}
@@ -677,4 +684,44 @@ function useHideOnScroll() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   return hidden;
+}
+
+/** A chapter saved by an import, not translated yet: translate it now. */
+function StartTranslation({ chapterId, onStarted }: { chapterId: string; onStarted: (view: TranslationView) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function start() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/chapters/${chapterId}/translate`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "That didn\u2019t go through. Try again.");
+      const next = await fetch(`/api/translations/${data.translationId}`, { cache: "no-store" });
+      if (!next.ok) throw new Error("Started, but the chapter couldn\u2019t be loaded. Reload the page.");
+      onStarted((await next.json()) as TranslationView);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That didn\u2019t go through. Try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Notice kind="warn">
+      <div className="stack">
+        <p>This chapter hasn&rsquo;t been translated yet.</p>
+        <div>
+          <button type="button" className="btn btn-primary" onClick={() => void start()} disabled={busy}>
+            {busy ? "Starting" : "Translate this chapter"}
+          </button>
+        </div>
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </Notice>
+  );
 }

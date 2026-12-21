@@ -157,3 +157,7 @@ The dictionary is CC-CEDICT (https://cc-cedict.org), licensed CC BY-SA 4.0, used
 ## Browser extension
 
 `extension/` holds a small Chrome/Edge extension that sends the chapter page you are reading to your own site, so sites that refuse link fetching (hetushu, 69shuba) still work. Set `EXTENSION_TOKEN` in `apps/web/.env.local`, then follow `extension/README.md`.
+
+## Importing a book
+
+The Import page (link on the library and Add novel pages) takes a PDF or an ePub from your computer. The file is read in your browser, split into chapters (from the ePub's own chapters, or from "Chapter 12" / "第12章" headings in a PDF, or into parts when there are none), and sent to the site in small batches. A Chinese book is saved with the first chapters you choose queued for translation; the others wait, and the novel's page offers "Translate the next 10 chapters" (a single chapter has "Translate this chapter"). An English book is saved already finished and read as it is. A PDF made of scanned pictures has no text to read and needs text recognition first.
