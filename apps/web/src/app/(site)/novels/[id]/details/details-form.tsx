@@ -57,7 +57,7 @@ export function DetailsForm(props: Props) {
       <div className="field">
         <label htmlFor="originalTitle">Chinese title</label>
         <input id="originalTitle" name="originalTitle" lang="zh" className="input" defaultValue={props.originalTitle} />
-        <p className="hint">Shown on the book spine.</p>
+        <p className="hint">Shown under the title on the novel’s page, and on the book spine when there is no cover.</p>
       </div>
       <div className="field">
         <label htmlFor="description">Description</label>

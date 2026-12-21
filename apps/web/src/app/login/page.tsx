@@ -1,3 +1,4 @@
+import { Backdrop } from "@/components/backdrop";
 import { Spine } from "@/components/spine";
 import { SignInForm } from "./sign-in-form";
 
@@ -12,14 +13,25 @@ const SAMPLE_SPINES = [
 export default async function LoginPage(props: PageProps<"/login">) {
   const { expired } = await props.searchParams;
   return (
-    <main className="page page-signin">
-      <div className="spine-row">
-        {SAMPLE_SPINES.map((s) => (
-          <Spine key={s.id} id={s.id} title={s.title} size="small" />
-        ))}
-      </div>
-      <h1>Sign in to My Novels</h1>
-      <SignInForm expired={Boolean(expired)} />
-    </main>
+    <>
+      <Backdrop />
+      <header className="topbar">
+        <div className="topbar-inner">
+          <span className="brand">My Novels</span>
+        </div>
+      </header>
+      <main className="page page-signin">
+        <div className="signin-card">
+          <div className="spine-row">
+            {SAMPLE_SPINES.map((s) => (
+              <Spine key={s.id} id={s.id} title={s.title} size="small" />
+            ))}
+          </div>
+          <h1>Sign in to My Novels</h1>
+          <p className="muted">Your private place to read translated novels.</p>
+          <SignInForm expired={Boolean(expired)} />
+        </div>
+      </main>
+    </>
   );
 }

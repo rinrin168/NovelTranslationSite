@@ -285,6 +285,9 @@
   }
   /* 12. Added in phase 2 (listed in DESIGN.md): the sign-in frame and the dialog element. */
   .page-signin { max-width: calc(var(--signin) + 2 * var(--space-6)); }
+  .signin-card { display: grid; gap: var(--space-2); padding: var(--space-8) var(--space-6); border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--surface); box-shadow: var(--shadow-float); margin-top: var(--space-8); }
+  .signin-card h1 { font: 700 var(--text-title) / 1.15 var(--font-read); }
+  .signin-card .spine-row { margin-bottom: var(--space-4); }
   .page-signin .spine-row { display: flex; gap: var(--space-2); margin-bottom: var(--space-8); }
   dialog.panel { margin: auto; width: min(var(--form), calc(100vw - 2 * var(--space-4))); color: inherit; }
   dialog.panel::backdrop { background: rgb(10 20 18 / 0.45); }
