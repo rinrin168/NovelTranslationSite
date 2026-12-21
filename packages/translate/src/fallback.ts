@@ -9,6 +9,10 @@ export type FallbackOptions = {
   /** For example https://api.groq.com/openai/v1 */
   baseUrl: string;
   model: string;
+  /** Ask for the strict "JSON schema" reply format instead of plain JSON. Some models need it. */
+  strictJson?: boolean;
+  /** Extra fields for the request body, for example { reasoning_effort: "low" }. */
+  extraBody?: Record<string, unknown>;
   fetch?: typeof fetch;
   sleep?: (seconds: number) => Promise<void>;
   log?: (message: string) => void;
@@ -53,7 +57,10 @@ export function openAiCompatibleProvider(options: FallbackOptions): Provider {
             body: JSON.stringify({
               model,
               temperature: 0.3,
-              response_format: { type: "json_object" },
+              response_format: options.strictJson
+                ? { type: "json_schema", json_schema: { name: "reply", schema: schema ?? REPLY_JSON_SCHEMA } }
+                : { type: "json_object" },
+              ...options.extraBody,
               messages: [
                 { role: "system", content: `${system}\n\nReply with only one JSON object that matches this JSON schema:\n${shape}` },
                 { role: "user", content: user },

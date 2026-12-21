@@ -32,7 +32,13 @@ export function loadConfig(env = process.env) {
     /** A second service used when Gemini is busy or its daily limit is used up. Off unless all three are set. */
     fallback:
       env.FALLBACK_API_KEY && env.FALLBACK_BASE_URL && env.FALLBACK_MODEL
-        ? { apiKey: env.FALLBACK_API_KEY, baseUrl: env.FALLBACK_BASE_URL, model: env.FALLBACK_MODEL }
+        ? {
+            apiKey: env.FALLBACK_API_KEY,
+            baseUrl: env.FALLBACK_BASE_URL,
+            model: env.FALLBACK_MODEL,
+            // gpt-oss models answer reliably only in the strict reply format, and with little "thinking".
+            ...(/gpt-oss/i.test(env.FALLBACK_MODEL) ? { strictJson: true, extraBody: { reasoning_effort: "low" } } : {}),
+          }
         : null,
     models: { standard, high, backup },
     primaryFor(quality: Quality) {
