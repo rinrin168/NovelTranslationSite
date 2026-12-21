@@ -5,7 +5,7 @@ import { PgBoss } from "pg-boss";
 import { createDb, failInterruptedBatches, inArray, translations } from "@nt/db";
 import { backupIfDue } from "@nt/db/backup-file";
 import { BATCH_QUEUE, TRANSLATE_QUEUE, WORKER_INSTANCE, type BatchJob, type TranslateJob } from "@nt/shared";
-import { geminiProvider } from "@nt/translate";
+import { geminiProvider, openAiCompatibleProvider, withFallback } from "@nt/translate";
 import { processBatch } from "./batch.ts";
 import { loadConfig } from "./config.ts";
 import { processTranslation } from "./process.ts";
@@ -52,7 +52,12 @@ await boss.work<TranslateJob>(
         db,
         config,
         log,
-        makeProvider: (hooks) => geminiProvider(config.geminiKey, { ...hooks, log, baseUrl: process.env.GEMINI_BASE_URL }),
+        makeProvider: (hooks) =>
+          withFallback(
+            geminiProvider(config.geminiKey, { ...hooks, log, baseUrl: process.env.GEMINI_BASE_URL }),
+            config.fallback ? openAiCompatibleProvider({ ...config.fallback, log }) : null,
+            { log },
+          ),
         sendLater: async (id, at) => {
           await send(id, at);
         },

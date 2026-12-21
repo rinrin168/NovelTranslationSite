@@ -120,7 +120,7 @@ async function translateOnce(
   model: string,
   input: ChapterInput,
 ): Promise<PartResult> {
-  const { json } = await input.provider.complete({
+  const { json, model: answeredBy } = await input.provider.complete({
     model,
     system: systemPrompt(input.sourceLang ?? "zh"),
     user: userPrompt({
@@ -137,7 +137,7 @@ async function translateOnce(
   const { problems, warnings } = checkPart(source, parsed.data.paragraphs, glossary);
   if (problems.length > 0) throw new CheckError(problems);
   const paragraphs = [...parsed.data.paragraphs].sort((a, b) => a.id - b.id);
-  return { paragraphs, newTerms: parsed.data.new_terms, warnings, model };
+  return { paragraphs, newTerms: parsed.data.new_terms, warnings, model: answeredBy ?? model };
 }
 
 /**

@@ -12,7 +12,7 @@ export type ProviderRequest = {
   schema?: object;
   signal?: AbortSignal;
 };
-export type ProviderResult = { json: unknown; usage: Usage };
+export type ProviderResult = { json: unknown; usage: Usage; /** Set when a different model than the one asked for answered. */ model?: string };
 
 export interface Provider {
   complete(req: ProviderRequest): Promise<ProviderResult>;

@@ -29,6 +29,11 @@ export function loadConfig(env = process.env) {
     /** Read each finished chapter for the lore wiki. Uses one more request per chapter. Set LORE_AUTO=off to stop. */
     loreAuto: !/^(off|0|false|no)$/i.test(env.LORE_AUTO ?? ""),
     geminiKey: env.GEMINI_API_KEY,
+    /** A second service used when Gemini is busy or its daily limit is used up. Off unless all three are set. */
+    fallback:
+      env.FALLBACK_API_KEY && env.FALLBACK_BASE_URL && env.FALLBACK_MODEL
+        ? { apiKey: env.FALLBACK_API_KEY, baseUrl: env.FALLBACK_BASE_URL, model: env.FALLBACK_MODEL }
+        : null,
     models: { standard, high, backup },
     primaryFor(quality: Quality) {
       return quality === "high" ? high : standard;

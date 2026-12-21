@@ -161,3 +161,7 @@ The dictionary is CC-CEDICT (https://cc-cedict.org), licensed CC BY-SA 4.0, used
 ## Importing a book
 
 The Import page (link on the library and Add novel pages) takes a PDF or an ePub from your computer. The file is read in your browser, split into chapters (from the ePub's own chapters, or from "Chapter 12" / "第12章" headings in a PDF, or into parts when there are none), and sent to the site in small batches. A Chinese book is saved with the first chapters you choose queued for translation; the others wait, and the novel's page offers "Translate the next 10 chapters" (a single chapter has "Translate this chapter"). An English book is saved already finished and read as it is. A PDF made of scanned pictures has no text to read and needs text recognition first.
+
+## A second translation service
+
+Gemini is sometimes busy, and its free requests run out each day. If you set `FALLBACK_API_KEY`, `FALLBACK_BASE_URL` and `FALLBACK_MODEL` in `.env`, the worker switches to that service when Gemini stops a chapter, and leaves Gemini alone for 10 minutes before trying it again. It works with any service that uses the common "chat completions" format, such as Groq, OpenRouter or Mistral, many of which have a free plan. Chapters translated this way show the fallback model's name in their details. Free models can translate more roughly than Gemini, so check the first few chapters.
