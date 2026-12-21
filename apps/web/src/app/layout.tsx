@@ -5,6 +5,9 @@ const hanken = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-hanken" })
 const literata = Literata({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-literata" });
 const notoZh = Noto_Serif_SC({ preload: false, variable: "--font-noto-zh" });
 
+// A page that waits on the database for this long stops with an error in the log, not after five minutes.
+export const maxDuration = 30;
+
 export const metadata = { title: "My Novels", robots: { index: false, follow: false } };
 
 // Runs before the page paints: the saved theme, or the device's light or dark setting.
