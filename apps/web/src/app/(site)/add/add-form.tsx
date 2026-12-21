@@ -39,6 +39,8 @@ export function AddChapterForm({ novels, preselected, left, startUrl }: Props) {
   const [link, setLink] = useState(startUrl ?? "");
   const [text, setText] = useState("");
   const [title, setTitle] = useState("");
+  // Coming from "Get next chapter" there is nothing to fill in: only the form's own screen is skipped.
+  const [manual, setManual] = useState(!startUrl);
 
   /** Read the page behind the link. Returns null after showing why not, or after opening a chapter already saved. */
   async function getChapter() {
@@ -145,6 +147,37 @@ export function AddChapterForm({ novels, preselected, left, startUrl }: Props) {
 
   const requestsLeft = quality === "high" ? left.high : left.standard;
 
+  if (!manual) {
+    const problem = !busy ? (errors.url ?? errors.text ?? errors.form) : undefined;
+    return (
+      <div className="stack card">
+        {problem ? (
+          <>
+            <div className="notice notice-danger" role="alert">
+              <TriangleAlert className="icon" aria-hidden />
+              <p>{problem}</p>
+            </div>
+            <div className="row">
+              <button type="button" className="btn btn-primary" onClick={() => void submit()}>
+                Try again
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={() => setManual(true)}>
+                Fill it in myself
+              </button>
+              <button type="button" className="btn btn-quiet" onClick={() => router.back()}>
+                Back
+              </button>
+            </div>
+          </>
+        ) : (
+          <p className="hint" role="status">
+            Getting the next chapter and starting the translation&hellip;
+          </p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <form
       onSubmit={(e) => {
@@ -152,11 +185,6 @@ export function AddChapterForm({ novels, preselected, left, startUrl }: Props) {
         e.preventDefault();
         void submit();
       }} className="stack card" noValidate>
-      {busy && startUrl && (
-        <p className="hint" role="status">
-          Getting the next chapter and starting the translation&hellip;
-        </p>
-      )}
       <div className="field">
         <label htmlFor="novel">Novel</label>
         <select id="novel" className="input" value={novelId} onChange={(e) => setNovelId(e.target.value)}>

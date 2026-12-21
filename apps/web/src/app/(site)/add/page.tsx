@@ -17,7 +17,7 @@ export default async function AddPage(props: PageProps<"/add">) {
   return (
     <main className="page page-narrow">
       <div className="page-head">
-        <h1>Add a chapter</h1>
+        <h1>{startUrl ? "Next chapter" : "Add a chapter"}</h1>
       </div>
       <AddChapterForm
         key={startUrl ?? preselected}
