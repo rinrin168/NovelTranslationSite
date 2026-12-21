@@ -87,7 +87,7 @@ export default async function LibraryPage(props: PageProps<"/library">) {
         </section>
       )}
       {stats.total.chapters > 0 && (
-        <section className="section" aria-labelledby="stats-title">
+        <section className="section library-stats" aria-labelledby="stats-title">
           <h2 id="stats-title" className="mb-4">
             Your reading
           </h2>

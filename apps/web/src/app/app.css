@@ -361,10 +361,11 @@
   .decor-leaves { right: 12px; bottom: 14%; width: min(150px, 22vw); }
 
   /* 16. Library: a welcome, a feature panel for the novel in progress, and tiles for the shelf. */
-  .library { display: grid; max-width: 1120px; grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "reading head" "reading shelf"; gap: var(--space-6) var(--space-12); align-content: start; }
-  .library:not(:has(.resume)) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "shelf"; }
+  .library { display: grid; max-width: 1120px; grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: auto auto 1fr; grid-template-areas: "reading head" "reading stats" "reading shelf"; gap: var(--space-6) var(--space-12); align-content: start; }
+  .library:not(:has(.resume)) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "stats" "shelf"; }
   .library-head { grid-area: head; }
   .library > section:not(.resume) { grid-area: shelf; margin: 0; }
+  .library > section.library-stats { grid-area: stats; }
   .library .resume { grid-area: reading; align-self: start; flex-direction: column; align-items: center; text-align: center; gap: var(--space-4); padding: var(--space-6); }
   .library .resume-body { justify-items: center; width: 100%; }
   .library .resume-body .row { justify-content: center; }
@@ -401,7 +402,7 @@
   }
 
   @media (max-width: 859px) {
-    .library, .library:not(:has(.resume)) { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "head" "reading" "shelf"; }
+    .library, .library:not(:has(.resume)) { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "head" "reading" "stats" "shelf"; }
   }
 
   /* 17. Novel page: the book and its button on the left; story and chapters on the right. */
