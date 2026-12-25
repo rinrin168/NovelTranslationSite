@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Meter } from "@/components/meter";
+import { MoreMenu } from "@/components/more-menu";
 import { Spine } from "@/components/spine";
 
 export type ShelfBook = { id: string; title: string; originalTitle: string | null; progress: string; percent: number | null; cover: string | null };
@@ -54,6 +55,13 @@ export function Shelf({ books }: { books: ShelfBook[] }) {
                   {b.percent != null && <Meter percent={b.percent} label={`${b.title}: ${b.progress}`} />}
                 </span>
               </Link>
+              <MoreMenu kind="novel" id={b.id} name={b.title}>
+                {() => (
+                  <Link href={`/novels/${b.id}/details`} className="btn btn-secondary">
+                    Edit details
+                  </Link>
+                )}
+              </MoreMenu>
             </li>
           ))}
           {!q && (

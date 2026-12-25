@@ -7,6 +7,7 @@ import { alignSentences, LIMITS, type Para } from "@nt/shared";
 import { ChapterStatus } from "@/components/chapter-status";
 import { formatTime } from "@/components/states";
 import { ChineseLine } from "@/components/pinyin";
+import { MoreMenu } from "@/components/more-menu";
 import { SHOW_CHINESE, SHOW_PINYIN, useStoredFlag } from "@/lib/prefs";
 import { anyOf, renameWith, TYPEFACES, useDisplay, useNameRules } from "@/lib/reader-tools";
 import type { TermView, TranslationView } from "@/lib/views";
@@ -55,6 +56,7 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
   const [display, saveDisplay] = useDisplay();
   const [rules, saveRules] = useNameRules(novel.id);
   const [offline, setOffline] = useState(false);
+  const optionsDialog = useRef<HTMLDialogElement>(null);
   const [chineseWanted, setShowChinese] = useStoredFlag(SHOW_CHINESE, false);
   const showChinese = chineseWanted && !asIs;
   const [showPinyin, setShowPinyin] = useStoredFlag(SHOW_PINYIN, false);
@@ -270,7 +272,6 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
         </Link>
         <p className="muted">{novel.title}</p>
         <div className="flex">
-          {!asIs && (
           <div className="lang-menu" onKeyDown={(e) => e.key === "Escape" && setLangOpen(false)}>
             <button
               type="button"
@@ -283,7 +284,12 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
             >
               <Languages className="icon" aria-hidden />
             </button>
-            {langOpen && (
+            {langOpen && asIs && (
+              <div className="lang-pop">
+                <p className="lang-note">This book was imported in English, so it has no Chinese to show. Books added in Chinese have it here.</p>
+              </div>
+            )}
+            {langOpen && !asIs && (
               <div className="lang-pop" role="group" aria-label="Show the Chinese">
                 {(
                   [
@@ -308,9 +314,25 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
               </div>
             )}
           </div>
-          )}
+          <MoreMenu kind="chapter" id={chapterId} name={heading ?? `Chapter ${position}`} after={`/novels/${novel.id}`}>
+            {asIs
+              ? undefined
+              : (close) => (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      close();
+                      optionsDialog.current?.showModal();
+                    }}
+                  >
+                    Translate again
+                  </button>
+                )}
+          </MoreMenu>
           {!asIs && (
             <ChapterOptions
+              dialog={optionsDialog}
               chapterId={chapterId}
               sourceUrl={sourceUrl}
               originalText={[rawTitle, ...raw.map((p) => p.text)].filter(Boolean).join("\n")}

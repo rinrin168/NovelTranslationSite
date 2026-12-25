@@ -99,6 +99,47 @@ export async function deleteNovel(db: Database, id: string) {
   return rows.length > 0;
 }
 
+/**
+ * Delete one chapter. The chapters after it move up a number, and so do the chapter numbers the lore wiki
+ * keeps. If it was the chapter being read, the one before it takes its place.
+ */
+export async function deleteChapter(db: Database, id: string): Promise<{ novelId: string } | null> {
+  return db.transaction(async (tx) => {
+    const [found] = await tx.select({ novelId: s.chapters.novelId }).from(s.chapters).where(eq(s.chapters.id, id));
+    if (!found) return null;
+    const { novelId } = found;
+    // The same lock adding a chapter takes, so the numbers cannot change underneath.
+    await tx.execute(sql`select 1 from novels where id = ${novelId} for update`);
+    // Read first: the database clears your place as soon as the chapter goes.
+    const [novel] = await tx.select({ lastRead: s.novels.lastReadChapterId }).from(s.novels).where(eq(s.novels.id, novelId));
+    const [gone] = await tx.delete(s.chapters).where(eq(s.chapters.id, id)).returning({ position: s.chapters.position });
+    if (!gone) return null;
+    const at = sql`${gone.position}::numeric`;
+    const inNovel = eq(s.chapters.novelId, novelId);
+    await tx.update(s.chapters).set({ position: sql`${s.chapters.position} - 1` }).where(and(inNovel, sql`${s.chapters.position} > ${at}`));
+
+    await tx.execute(sql`update glossary_terms set first_position = first_position - 1 where novel_id = ${novelId} and first_position > ${at}`);
+    const terms = sql`select id from glossary_terms where novel_id = ${novelId}`;
+    // A later note already holds what this chapter's note said.
+    await tx.execute(sql`delete from lore_history h where h.term_id in (${terms}) and h.position = ${at}
+      and exists (select 1 from lore_history n where n.term_id = h.term_id and n.position = ${at} + 1)`);
+    // In two steps, through negative numbers, so no two notes of a term share a number on the way.
+    await tx.execute(sql`update lore_history set position = -(position - 1) where term_id in (${terms}) and position > ${at}`);
+    await tx.execute(sql`update lore_history set position = -position where term_id in (${terms}) and position < 0`);
+
+    if (novel?.lastRead === id) {
+      const [before] = await tx
+        .select({ id: s.chapters.id })
+        .from(s.chapters)
+        .where(and(inNovel, sql`${s.chapters.position} < ${at}`))
+        .orderBy(desc(s.chapters.position))
+        .limit(1);
+      await tx.update(s.novels).set({ lastReadChapterId: before?.id ?? null }).where(eq(s.novels.id, novelId));
+    }
+    return { novelId };
+  });
+}
+
 export async function countChapters(db: Database, novelId: string) {
   const [row] = await db.select({ n: count() }).from(s.chapters).where(eq(s.chapters.novelId, novelId));
   return Number(row?.n ?? 0);

@@ -17,13 +17,13 @@
   ::view-transition-group(site-header), ::view-transition-group(site-footer), ::view-transition-group(reader-bar) { z-index: 10; }
 
   /* Things arriving, one after another. Set --i on each item to stagger them. */
-  .arrive, .shelf > li, .saved-list > li, .word-list > li, .novel .list > li, .stats > div {
+  .arrive, .shelf > li, .saved-list > li, .word-list > li, .novel .list > li {
     animation: settle var(--t-slow) var(--ease) both;
     animation-delay: calc(min(var(--i, 0), 10) * 55ms + 60ms);
   }
-  :is(.saved-list, .word-list, .novel .list) > li:nth-child(2), .stats > div:nth-child(2) { --i: 1; }
-  :is(.saved-list, .word-list, .novel .list) > li:nth-child(3), .stats > div:nth-child(3) { --i: 2; }
-  :is(.saved-list, .word-list, .novel .list) > li:nth-child(4), .stats > div:nth-child(4) { --i: 3; }
+  :is(.saved-list, .word-list, .novel .list) > li:nth-child(2) { --i: 1; }
+  :is(.saved-list, .word-list, .novel .list) > li:nth-child(3) { --i: 2; }
+  :is(.saved-list, .word-list, .novel .list) > li:nth-child(4) { --i: 3; }
   :is(.saved-list, .word-list, .novel .list) > li:nth-child(5) { --i: 4; }
   :is(.saved-list, .word-list, .novel .list) > li:nth-child(n + 6) { --i: 5; }
 

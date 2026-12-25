@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Bookmark, Languages, Library, Plus, Settings } from "lucide-react";
+import { BookOpen, Bookmark, FileUp, Languages, Library, Plus, Search, Settings } from "lucide-react";
 
 const novelIdFrom = (path: string) => path.match(/^\/novels\/([0-9a-f-]{36})/)?.[1];
 
-/** Top bar: site name, Library, Settings and an outlined button: Add chapter inside a novel, else Add novel. */
+/** Top bar: site name, the pages (on phones only Search and Import, the others are in the bottom bar) and an outlined button: Add chapter inside a novel, else Add novel. */
 export function TopBar() {
   const path = usePathname();
   const novelId = novelIdFrom(path);
@@ -22,8 +22,13 @@ export function TopBar() {
         <Link href="/library" className="navlink" aria-current={isLibrary ? "page" : undefined}>
           Library
         </Link>
-        <Link href="/search" className="navlink" aria-current={path === "/search" ? "page" : undefined}>
+        <Link href="/search" className="navlink navlink-phone" aria-current={path === "/search" ? "page" : undefined}>
+          <Search className="icon" aria-hidden />
           Search
+        </Link>
+        <Link href="/import" className="navlink navlink-phone" aria-current={path === "/import" ? "page" : undefined}>
+          <FileUp className="icon" aria-hidden />
+          Import
         </Link>
         <Link href="/saved" className="navlink" aria-current={path === "/saved" ? "page" : undefined}>
           Saved

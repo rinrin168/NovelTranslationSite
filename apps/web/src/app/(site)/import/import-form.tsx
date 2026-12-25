@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { limitChapters, LIMITS, MAX_IMPORT_CHAPTERS_PER_REQUEST, type BookChapter } from "@nt/shared";
+import { Meter } from "@/components/meter";
 import { readBook, type ParsedBook } from "@/lib/book-import";
 
 type Phase = "choose" | "reading" | "preview" | "importing";
@@ -133,85 +134,111 @@ export function ImportForm() {
   if (!book) return null;
   const chapters = limitChapters(book.chapters, language === "zh" ? LIMITS.maxChapterChars : 100_000);
   const importing = phase === "importing";
+  const total = chapters.reduce((n, c) => n + chars(c), 0);
+  const locked = importing || novelId !== null;
   return (
     <form
-      className="stack"
+      className="manifest"
       onSubmit={(e) => {
         e.preventDefault();
         void run();
       }}
     >
-      <div className="field">
-        <label htmlFor="title">Title</label>
-        <input id="title" className="input" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} disabled={importing || novelId !== null} required />
-      </div>
-      <fieldset className="field" disabled={importing || novelId !== null}>
-        <legend>Language of the book</legend>
-        <label className="choice">
-          <input type="radio" name="language" checked={language === "zh"} onChange={() => setLanguage("zh")} /> Chinese, to be translated
-        </label>
-        <label className="choice">
-          <input type="radio" name="language" checked={language === "en"} onChange={() => setLanguage("en")} /> English, read as it is
-        </label>
-        <p className="hint">Detected: {book.language === "zh" ? "Chinese" : "English"}. Change it if that is wrong.</p>
-      </fieldset>
-      {language === "zh" && (
+      <div className="manifest-label">
         <div className="field">
-          <label htmlFor="now">Translate now: the first chapters</label>
-          <input
-            id="now"
-            type="number"
-            className="input"
-            min={0}
-            max={chapters.length}
-            value={translateNow}
-            disabled={importing}
-            onChange={(e) => setTranslateNow(Math.max(0, Math.min(chapters.length, Number(e.target.value) || 0)))}
-          />
-          <p className="hint">
-            The free daily limit covers about 450 chapters a day. The others are saved without a translation, and you
-            translate them later from the novel&rsquo;s page.
-          </p>
+          <label htmlFor="title">Title</label>
+          <input id="title" className="input" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} disabled={locked} required />
         </div>
-      )}
-      <section aria-label="Chapters found">
-        <p>
-          <strong>{chapters.length}</strong> {chapters.length === 1 ? "chapter" : "chapters"} found, {chapters.reduce((n, c) => n + chars(c), 0).toLocaleString()} characters.
-        </p>
-        <ol className="import-list">
-          {chapters.slice(0, 8).map((c, i) => (
-            <li key={i}>
-              {c.title} <span className="muted">· {chars(c).toLocaleString()} characters</span>
-            </li>
-          ))}
-        </ol>
-        {chapters.length > 8 && <p className="muted">and {chapters.length - 8} more</p>}
+        <fieldset className="field" disabled={locked}>
+          <legend>Language of the book</legend>
+          <div className="choices">
+            <label className="choice">
+              <input type="radio" name="language" checked={language === "zh"} onChange={() => setLanguage("zh")} />
+              <span>
+                <strong>Chinese</strong>
+                <span className="small muted">To be translated</span>
+              </span>
+            </label>
+            <label className="choice">
+              <input type="radio" name="language" checked={language === "en"} onChange={() => setLanguage("en")} />
+              <span>
+                <strong>English</strong>
+                <span className="small muted">Read as it is</span>
+              </span>
+            </label>
+          </div>
+          <p className="hint">Detected: {book.language === "zh" ? "Chinese" : "English"}. Change it if that is wrong.</p>
+        </fieldset>
+        {language === "zh" && (
+          <div className="field">
+            <label htmlFor="now">Translate now: the first chapters</label>
+            <input
+              id="now"
+              type="number"
+              className="input"
+              min={0}
+              max={chapters.length}
+              value={translateNow}
+              disabled={importing}
+              onChange={(e) => setTranslateNow(Math.max(0, Math.min(chapters.length, Number(e.target.value) || 0)))}
+            />
+            <p className="hint">
+              The free daily limit covers about 450 chapters a day. The others are saved without a translation, and you
+              translate them later from the novel&rsquo;s page.
+            </p>
+          </div>
+        )}
+        <dl className="counts">
+          <div>
+            <dt>{chapters.length === 1 ? "Chapter" : "Chapters"}</dt>
+            <dd>{chapters.length.toLocaleString()}</dd>
+          </div>
+          <div>
+            <dt>Characters</dt>
+            <dd>{total.toLocaleString()}</dd>
+          </div>
+        </dl>
+        {importing && (
+          <div className="field">
+            <p role="status" className="small">
+              {status || "Creating the novel…"}
+            </p>
+            <Meter percent={chapters.length ? Math.round((done / chapters.length) * 100) : 0} label="Chapters imported" />
+          </div>
+        )}
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="row">
+          <button type="submit" className="btn btn-primary" disabled={importing || chapters.length === 0}>
+            {importing ? "Importing" : novelId ? "Carry on importing" : "Import"}
+          </button>
+          {!importing && novelId === null && (
+            <button type="button" className="btn btn-quiet" onClick={() => setPhase("choose")}>
+              Choose another file
+            </button>
+          )}
+        </div>
+      </div>
+      <section className="book-contents" aria-labelledby="contents-title">
+        <h2 id="contents-title">Contents</h2>
         {book.warnings.map((w) => (
-          <p key={w} className="muted">
+          <p key={w} className="hint">
             {w}
           </p>
         ))}
+        <ol tabIndex={0} aria-label="Chapters found">
+          {chapters.map((c, i) => (
+            <li key={i}>
+              <span className="contents-title">{c.title}</span>
+              <span className="muted small">{chars(c).toLocaleString()}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="hint">The figure beside each chapter is its length in characters.</p>
       </section>
-      {importing && (
-        <p role="status" className="muted">
-          {status || "Creating the novel…"}
-        </p>
-      )}
-      {error && (
-        <p className="field-error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="row">
-        <button type="submit" className="btn btn-primary" disabled={importing || chapters.length === 0}>
-          {importing ? "Importing" : novelId ? "Carry on importing" : "Import"}
-        </button>
-        {!importing && novelId === null && (
-          <button type="button" className="btn btn-quiet" onClick={() => setPhase("choose")}>
-            Choose another file
-          </button>
-        )}
-      </div>
     </form>
   );
 }

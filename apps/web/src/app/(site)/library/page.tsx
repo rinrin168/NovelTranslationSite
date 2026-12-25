@@ -63,14 +63,6 @@ export default async function LibraryPage(props: PageProps<"/library">) {
         <p>
           {novels.length} {novels.length === 1 ? "novel" : "novels"} · {chapters} {chapters === 1 ? "chapter" : "chapters"}
         </p>
-        <div className="library-links">
-          <Link href="/search" className="btn btn-secondary">
-            Search the chapters
-          </Link>
-          <Link href="/import" className="btn btn-secondary">
-            Import a PDF or ePub
-          </Link>
-        </div>
       </PageTitle>
       {resume && (
         <section className="now arrive" aria-labelledby="resume-title">
@@ -102,32 +94,39 @@ export default async function LibraryPage(props: PageProps<"/library">) {
         <Shelf books={books} />
       </section>
       {stats.total.chapters > 0 && (
-        <section className="on-scroll" aria-labelledby="stats-title">
-          <h2 id="stats-title" className="section-title">
-            Your reading
-          </h2>
-          <dl className="stats">
-            <div>
-              <dt>Today</dt>
-              <dd>{stats.today.words.toLocaleString()} words</dd>
-              <dd className="muted">{stats.today.chapters} {stats.today.chapters === 1 ? "chapter" : "chapters"}</dd>
-            </div>
-            <div>
-              <dt>Last 7 days</dt>
-              <dd>{stats.week.words.toLocaleString()} words</dd>
-              <dd className="muted">{stats.week.chapters} {stats.week.chapters === 1 ? "chapter" : "chapters"}</dd>
-            </div>
-            <div>
-              <dt>In a row</dt>
-              <dd>{stats.streak} {stats.streak === 1 ? "day" : "days"}</dd>
-              <dd className="muted">{stats.streak > 0 ? "Keep it going" : "Read today to start"}</dd>
-            </div>
-            <div>
-              <dt>All time</dt>
-              <dd>{stats.total.words.toLocaleString()} words</dd>
-              <dd className="muted">{stats.total.chapters} {stats.total.chapters === 1 ? "chapter" : "chapters"}</dd>
-            </div>
-          </dl>
+        <section className="record on-scroll" aria-labelledby="stats-title">
+          <div className="record-card">
+            <h2 id="stats-title">Your reading record</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">When</th>
+                  <th scope="col">Words</th>
+                  <th scope="col">Chapters</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  { label: "Today", ...stats.today },
+                  { label: "Last 7 days", ...stats.week },
+                  { label: "All time", ...stats.total },
+                ].map((row) => (
+                  <tr key={row.label}>
+                    <th scope="row">{row.label}</th>
+                    <td>{row.words.toLocaleString()}</td>
+                    <td>{row.chapters.toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="streak">
+            <p className="stamp">
+              <strong>{stats.streak}</strong>
+              <span>{stats.streak === 1 ? "day" : "days"} in a row</span>
+            </p>
+            <p className="muted">{stats.streak > 0 ? "Keep it going" : "Read today to start"}</p>
+          </div>
         </section>
       )}
       {deleted && <Toast message="Novel deleted" />}

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { beforeEach, describe, expect, it } from "vitest";
-import { addPastedChapter, createCharacter, createTerm, deleteTerm, editParagraph, exportAll, importTerms, listChapters, flagParagraph, requeueFlagged, logReading, readingStats, listGlossary, listLoreHistory, updateGlossaryTerm, restoreAll, setScroll, setLastRead as markRead, createNovel, deleteCharacter, deleteNovel, getCharacterImage, listCharacters, setCharacterImage, updateCharacter, eq, getCover, getNeighbours, getNovel, setCover, getTranslation, retranslate, glossaryTerms, listNovels, schema, setLastRead, usageEvents, type Database } from "@nt/db";
+import { addPastedChapter, createCharacter, createTerm, deleteTerm, editParagraph, exportAll, importTerms, listChapters, flagParagraph, requeueFlagged, logReading, readingStats, listGlossary, listLoreHistory, updateGlossaryTerm, restoreAll, setScroll, setLastRead as markRead, createNovel, deleteChapter, deleteCharacter, deleteNovel, getCharacterImage, listCharacters, setCharacterImage, updateCharacter, eq, getCover, getNeighbours, getNovel, setCover, getTranslation, retranslate, glossaryTerms, listNovels, schema, setLastRead, usageEvents, type Database } from "@nt/db";
 import type { Para } from "@nt/shared";
 import type { Provider } from "@nt/translate";
 import { FetchError } from "@nt/extract";
@@ -439,5 +439,26 @@ describe("processBatch", () => {
     const batch = await createBatch(db, { novelId: novel.id, quality: "standard", startUrl: "https://example.com/bad", count: 3 });
     await processBatch(batchDeps(), batch.id);
     expect(await getBatch(db, batch.id)).toMatchObject({ status: "failed", message: expect.stringContaining("403") });
+  });
+});
+
+describe("deleting a chapter", () => {
+  const add = (novelId: string, n: number) =>
+    addPastedChapter(db, { novelId, title: `第${n}章`, paragraphs: [{ id: 1, text: `第${n}段。` }], quality: "standard" });
+
+  it("moves the later chapters up and keeps your place", async () => {
+    const novel = await createNovel(db, { title: "River Town" });
+    const [one, two, three] = [await add(novel.id, 1), await add(novel.id, 2), await add(novel.id, 3)];
+    await markRead(db, novel.id, two.chapterId);
+
+    expect(await deleteChapter(db, two.chapterId)).toEqual({ novelId: novel.id });
+
+    const left = await listChapters(db, novel.id);
+    expect(left.map((c) => [c.id, c.position])).toEqual([
+      [one.chapterId, 1],
+      [three.chapterId, 2],
+    ]);
+    expect((await getNovel(db, novel.id))?.lastReadChapterId).toBe(one.chapterId);
+    expect(await deleteChapter(db, two.chapterId)).toBeNull();
   });
 });

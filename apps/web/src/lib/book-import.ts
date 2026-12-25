@@ -4,8 +4,11 @@ import { unzipSync, strFromU8 } from "fflate";
 import {
   detectLanguage,
   limitChapters,
+  isChapterHeading,
   linesToParagraphs,
+  looksLineBroken,
   LIMITS,
+  removePageFurniture,
   splitByHeadings,
   type BookChapter,
 } from "@nt/shared";
@@ -50,7 +53,7 @@ async function readPdf(bytes: Uint8Array, name: string, onStatus: (text: string)
   const meta = await getMeta(pdf).catch(() => null);
   const title = String((meta?.info as { Title?: string } | undefined)?.Title ?? "").trim() || name;
   onStatus("Finding the chapters");
-  const paragraphs = linesToParagraphs(lines);
+  const paragraphs = linesToParagraphs(removePageFurniture(lines));
   const warnings: string[] = [];
   const chapters = splitByHeadings(paragraphs, 6000);
   if (chapters.every((c) => /^Part \d+$/.test(c.title))) {
@@ -148,8 +151,17 @@ async function readEpub(bytes: Uint8Array, name: string, onStatus: (text: string
   // Pages with real text are the chapters; covers, contents pages and copyright notes are short.
   const real = pages.filter((p) => p.lines.join("").length >= 300);
   let chapters: BookChapter[];
-  if (real.length >= 3) {
-    chapters = real.map((p, i) => ({ title: p.title || `Chapter ${i + 1}`, paragraphs: p.lines }));
+  // An ePub made from a PDF has one paragraph per printed line, and its files are cut by size, not by chapter.
+  const allLines = pages.flatMap((p) => p.lines);
+  const broken = looksLineBroken(allLines);
+  const rejoined = broken ? linesToParagraphs(removePageFurniture(allLines)) : [];
+  if (rejoined.filter(isChapterHeading).length >= 3) {
+    chapters = splitByHeadings(rejoined, 6000);
+  } else if (real.length >= 3) {
+    chapters = real.map((p, i) => ({
+      title: p.title || `Chapter ${i + 1}`,
+      paragraphs: broken ? linesToParagraphs(removePageFurniture(p.lines)) : p.lines,
+    }));
   } else {
     // The whole book is in one or two pages: find the chapters from their headings.
     chapters = splitByHeadings(pages.flatMap((p) => p.lines), 6000);

@@ -3,6 +3,7 @@ import { chapterTexts, getNovel, listChapterHeads } from "@nt/db";
 import { pacificDay } from "@nt/shared";
 import { chapterProgress } from "@nt/translate";
 import { ChapterStatus } from "@/components/chapter-status";
+import { MoreMenu } from "@/components/more-menu";
 import { isUuid } from "@/lib/api";
 import { db } from "@/lib/server";
 import { ScrollToCurrent } from "./scroll-to-current";
@@ -60,6 +61,7 @@ export default async function ChaptersTab(props: PageProps<"/novels/[id]">) {
                   />
                 )}
               </Link>
+              <MoreMenu kind="chapter" id={c.id} name={title ?? `Chapter ${c.position}`} />
             </li>
           );
         })}

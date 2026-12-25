@@ -1,13 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { MoreVertical, TriangleAlert } from "lucide-react";
+import { useState, type RefObject } from "react";
+import { TriangleAlert } from "lucide-react";
 
-type Props = { chapterId: string; originalText: string; sourceUrl: string | null; busyTranslating: boolean };
+type Props = { dialog: RefObject<HTMLDialogElement | null>; chapterId: string; originalText: string; sourceUrl: string | null; busyTranslating: boolean };
 
 /** Fix the Chinese or the chapter link and translate the chapter again, at either quality. */
-export function ChapterOptions({ chapterId, originalText, sourceUrl, busyTranslating }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
+export function ChapterOptions({ dialog, chapterId, originalText, sourceUrl, busyTranslating }: Props) {
   // Two ways to translate again: read the link again, or use the text as fixed here.
   const [mode, setMode] = useState<"link" | "text">(sourceUrl ? "link" : "text");
   const [quality, setQuality] = useState<"standard" | "high">("standard");
@@ -37,9 +36,6 @@ export function ChapterOptions({ chapterId, originalText, sourceUrl, busyTransla
 
   return (
     <>
-      <button type="button" className="btn btn-icon" aria-label="Fix or translate again" onClick={() => dialog.current?.showModal()}>
-        <MoreVertical className="icon" aria-hidden />
-      </button>
       <dialog ref={dialog} className="panel" aria-labelledby="options-title">
         <h2 id="options-title">Translate again</h2>
         <form

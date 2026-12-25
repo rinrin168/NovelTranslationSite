@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getNovel, latestBatch, listChapterHeads } from "@nt/db";
 import { Meter } from "@/components/meter";
+import { NovelMenu } from "./novel-menu";
 import { PageMotion } from "@/components/page-motion";
-import { PageTitle } from "@/components/page-title";
 import { Spine } from "@/components/spine";
 import { isUuid } from "@/lib/api";
 import { coverUrl } from "@/lib/cover";
@@ -27,41 +27,56 @@ export default async function NovelLayout(props: LayoutProps<"/novels/[id]">) {
 
   const percent = current && chapters.length > 0 ? Math.round((current.position / chapters.length) * 100) : null;
 
+  const count = chapters.length;
   return (
     <PageMotion>
     <main className="page page-novel novel">
-      <aside className="novel-side arrive">
+      <header className="jacket arrive">
+        <NovelMenu id={id} title={novel.title} />
         <Spine id={novel.id} title={novel.originalTitle || novel.title} size="large" cover={coverUrl(novel)} />
-        {percent != null && <Meter percent={percent} label={`${novel.title}: ${percent}% read`} />}
-        <Link href={action.href} className="btn btn-primary">
-          {action.label}
-        </Link>
-        {!novel.asIs && chapters.some((c) => !c.translation) && (
-          <TranslateNext novelId={id} waiting={chapters.filter((c) => !c.translation).length} />
-        )}
-        {chapters.some((c) => c.translation?.status === "done") && (
-          <a href={`/api/novels/${id}/epub`} className="btn btn-secondary" download>
-            Download as ePub
-          </a>
-        )}
-      </aside>
-      <div className="novel-main">
-        <PageTitle kicker={chapters.length === 0 ? "No chapters yet" : `${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}`} title={novel.title}>
-          {novel.originalTitle && <p lang="zh">{novel.originalTitle}</p>}
-        </PageTitle>
-        {batch && (
-          <BatchProgress key={batch.id} initial={{ id: batch.id, status: batch.status, added: batch.added, total: batch.total, message: batch.message }} />
-        )}
-        {novel.description && (
-          <section className="card novel-about" aria-labelledby="about-title">
-            <h2 id="about-title">About this story</h2>
-            <Description text={novel.description} />
-          </section>
-        )}
-        <div>
-          <Tabs novelId={id} />
-          {props.children}
+        <div className="jacket-body">
+          <p className="kicker">{count === 0 ? "No chapters yet" : `${count} ${count === 1 ? "chapter" : "chapters"}`}</p>
+          <h1>{novel.title}</h1>
+          {novel.originalTitle && (
+            <p className="muted" lang="zh">
+              {novel.originalTitle}
+            </p>
+          )}
+          {current && percent != null && (
+            <div className="jacket-progress">
+              <p className="muted small">
+                You are on chapter {current.position} of {count}
+              </p>
+              <Meter percent={percent} label={`${novel.title}: ${percent}% read`} />
+            </div>
+          )}
+          <div className="row jacket-actions">
+            <Link href={action.href} className="btn btn-primary">
+              {action.label}
+            </Link>
+            {chapters.some((c) => c.translation?.status === "done") && (
+              <a href={`/api/novels/${id}/epub`} className="btn btn-secondary" download>
+                Download as ePub
+              </a>
+            )}
+          </div>
+          {!novel.asIs && chapters.some((c) => !c.translation) && (
+            <TranslateNext novelId={id} waiting={chapters.filter((c) => !c.translation).length} />
+          )}
         </div>
+      </header>
+      {batch && (
+        <BatchProgress key={batch.id} initial={{ id: batch.id, status: batch.status, added: batch.added, total: batch.total, message: batch.message }} />
+      )}
+      {novel.description && (
+        <section className="novel-about" aria-labelledby="about-title">
+          <h2 id="about-title">About this story</h2>
+          <Description text={novel.description} />
+        </section>
+      )}
+      <div>
+        <Tabs novelId={id} />
+        {props.children}
       </div>
     </main>
     </PageMotion>

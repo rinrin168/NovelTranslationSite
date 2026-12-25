@@ -120,8 +120,8 @@ Every page uses one of four frames. Choose a frame before designing anything ins
 | Reader | 34 em of story text | Reader bar only | Reader |
 | Sign-in | 392 px | None | Sign in |
 
-- **Top bar:** site name on the left, then Library, Settings and an outlined Add chapter button. It is 60 px high.
-- **Bottom bar, under 640 px wide:** Library, Add and Settings, each with an icon and a word. The top bar then shows only the name.
+- **Top bar:** site name on the left, then Library, Search, Import, Saved, Words, Settings and an outlined Add chapter button. It is 60 px high.
+- **Bottom bar, under 640 px wide:** Library, Add and Settings, each with an icon and a word. The top bar then shows the name, Search and Import.
 - **Reader bar:** back to the novel, novel title, show the Chinese, reading settings, more.
 - **Side margins:** 24 px, or 16 px on phones.
 
@@ -232,7 +232,7 @@ Main action: Next.
 - Tapping a glossary name opens a pop-up with the Chinese, type, gender and Edit name.
 - Previous and Next at the end. Nothing else follows the story.
 
-The More menu holds Edit paragraph, Translate again, Open original and Chapter list. Reading settings hold theme, text size, line spacing, show the Chinese and underline names.
+The More menu holds Edit paragraph, Translate again, Open original and Chapter list. Three dots also sit on each book on the shelf, on the novel page and on each chapter row, with Delete, which always asks first. Reading settings hold theme, text size, line spacing, show the Chinese and underline names.
 
 ### Add a chapter, at /add
 
@@ -825,6 +825,6 @@ The pages after the landing page were redesigned. Where this section disagrees w
 - **Themes.** The default theme is now called **Paper**: warm ivory with a faint grain, and the landing page's teal on the top and bottom bars. Sepia is deeper, with leather bars. Dark is lamplight.
 - **Fonts.** Fraunces is the display font for headings. Hanken Grotesk, Literata and Noto Serif SC keep their jobs.
 - **Accent per page.** Oxblood for Library and novel pages, indigo for Add and Search, ochre for Import and Words, plum for Saved and Add a novel, forest for Settings and the reader. Amber still means you need to do something, and red means failed or deleting.
-- **Page layouts.** Sign in: a cloth cover beside a reader's card. Library: the book in progress on burgundy, then wooden shelves, then the reading ledger. Novel: a title page with folder tabs. Search: a catalogue drawer and index cards. Settings: a numbered form.
+- **Page layouts.** Sign in: a cloth cover beside a reader's card. Library: the book in progress on burgundy, then a wooden bookcase with a paper label under each book, then the reading record (a library date card with the streak stamped beside it). Novel: a dust jacket across the top, then folder tabs and a contents list in columns. Import: the particulars on the left and a scrolling list of contents on the right. Search: a catalogue drawer and index cards. Settings: a numbered form.
 - **Motion.** All of it is in `motion.css`. Pages cross-fade, chapters slide, cards rise one after another, dialogs pop. Each page puts `PageMotion` around its outer element, and new pages use `PageTitle` for the heading. With reduced motion on, only the landing page covers still move.
 - **Style files.** `app.css` (colours, sizes and shared parts), `landing.css`, `features.css` (reader tools, characters, glossary), `pages.css` (each page's look), `motion.css`.
