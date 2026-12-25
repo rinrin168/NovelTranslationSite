@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { listNovels, readingStats } from "@nt/db";
 import { Meter } from "@/components/meter";
+import { PageMotion } from "@/components/page-motion";
+import { PageTitle } from "@/components/page-title";
 import { Spine } from "@/components/spine";
 import { Toast } from "@/components/toast";
 import { coverUrl } from "@/lib/cover";
@@ -14,8 +16,9 @@ export default async function LibraryPage(props: PageProps<"/library">) {
 
   if (novels.length === 0) {
     return (
-      <main className="page">
-        <div className="empty">
+      <PageMotion>
+      <main className="page page-library">
+        <div className="empty arrive">
           <h1>Add your first novel</h1>
           <p className="muted">
             Name the novel, then add its chapters to have them translated into English. Your novels will stand here on the
@@ -27,6 +30,7 @@ export default async function LibraryPage(props: PageProps<"/library">) {
         </div>
         {deleted && <Toast message="Novel deleted" />}
       </main>
+      </PageMotion>
     );
   }
 
@@ -53,25 +57,25 @@ export default async function LibraryPage(props: PageProps<"/library">) {
       : 0;
 
   return (
-    <main className="page library">
-      <header className="library-head">
-        <h1>Your library</h1>
-        <p className="muted">
+    <PageMotion>
+    <main className="page page-library library">
+      <PageTitle kicker="The reading room" title="Your library">
+        <p>
           {novels.length} {novels.length === 1 ? "novel" : "novels"} · {chapters} {chapters === 1 ? "chapter" : "chapters"}
         </p>
-        <p className="row">
-          <Link href="/search" className="navlink">
+        <div className="library-links">
+          <Link href="/search" className="btn btn-secondary">
             Search the chapters
           </Link>
-          <Link href="/import" className="navlink">
+          <Link href="/import" className="btn btn-secondary">
             Import a PDF or ePub
           </Link>
-        </p>
-      </header>
+        </div>
+      </PageTitle>
       {resume && (
-        <section className="resume" aria-labelledby="resume-title">
+        <section className="now arrive" aria-labelledby="resume-title">
           <Spine id={resume.id} title={resume.originalTitle || resume.title} size="large" cover={coverUrl(resume)} />
-          <div className="resume-body">
+          <div className="now-body">
             <p className="kicker">{resume.lastReadChapterId ? "Pick up where you left off" : "Ready to begin"}</p>
             <h2 id="resume-title">{resume.title}</h2>
             <p className="muted">
@@ -91,9 +95,15 @@ export default async function LibraryPage(props: PageProps<"/library">) {
           </div>
         </section>
       )}
+      <section aria-labelledby="shelf-title">
+        <h2 id="shelf-title" className="section-title">
+          On your shelf
+        </h2>
+        <Shelf books={books} />
+      </section>
       {stats.total.chapters > 0 && (
-        <section className="section library-stats" aria-labelledby="stats-title">
-          <h2 id="stats-title" className="mb-4">
+        <section className="on-scroll" aria-labelledby="stats-title">
+          <h2 id="stats-title" className="section-title">
             Your reading
           </h2>
           <dl className="stats">
@@ -120,13 +130,8 @@ export default async function LibraryPage(props: PageProps<"/library">) {
           </dl>
         </section>
       )}
-      <section className={resume ? "section" : undefined} aria-labelledby="shelf-title">
-        <h2 id="shelf-title" className="mb-4">
-          On your shelf
-        </h2>
-        <Shelf books={books} />
-      </section>
       {deleted && <Toast message="Novel deleted" />}
     </main>
+    </PageMotion>
   );
 }

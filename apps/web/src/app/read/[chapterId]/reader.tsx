@@ -13,6 +13,7 @@ import type { TermView, TranslationView } from "@/lib/views";
 import { ChapterOptions } from "./chapter-options";
 import { WordCard } from "./word-card";
 import { ChaptersDialog, DisplayDialog, NamesDialog, WikiDialog, type ChapterLink } from "./tools";
+import { PageMotion } from "@/components/page-motion";
 
 type Props = {
   chapterId: string;
@@ -258,6 +259,7 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
   const close = () => setOpen(null);
 
   return (
+    <PageMotion>
     <div className="reader">
       <header
         className="reader-bar sticky top-0 z-10 bg-surface"
@@ -482,7 +484,7 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
 
         <nav className="chapter-end" aria-label="Chapter">
           {previousId && (
-            <Link href={`/read/${previousId}`} className="btn btn-secondary">
+            <Link href={`/read/${previousId}`} className="btn btn-secondary" transitionTypes={["nav-back"]}>
               Previous
             </Link>
           )}
@@ -491,7 +493,7 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
           </Link>
           {nextId ? (
             // One filled button per page: the paste box has its own while it is showing.
-            <Link href={`/read/${nextId}`} className={`btn ${view?.status === "needs_text" ? "btn-secondary" : "btn-primary"}`}>
+            <Link href={`/read/${nextId}`} transitionTypes={["nav-forward"]} className={`btn ${view?.status === "needs_text" ? "btn-secondary" : "btn-primary"}`}>
               Next
             </Link>
           ) : hasNextLink ? (
@@ -531,6 +533,7 @@ export function Reader({ chapterId, novel, position, rawTitle, raw, sourceUrl, s
       {picked && <WordCard index={picked.index} zh={picked.zh} en={picked.en} novelId={novel.id} chapterId={chapterId} onClose={() => setPicked(null)} />}
       {open === "wiki" && <WikiDialog novelId={novel.id} terms={terms} position={position} start={lookUp} onTerm={replaceTerm} onClose={close} />}
     </div>
+    </PageMotion>
   );
 }
 

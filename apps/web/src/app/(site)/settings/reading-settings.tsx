@@ -3,7 +3,7 @@
 import { applyTheme, SHOW_CHINESE, useStoredFlag, useTheme, type Theme } from "@/lib/prefs";
 
 const THEMES: { value: Theme; label: string }[] = [
-  { value: "light", label: "Jade" },
+  { value: "light", label: "Paper" },
   { value: "sepia", label: "Sepia" },
   { value: "dark", label: "Dark" },
 ];

@@ -5,6 +5,8 @@ import { StatusLabel } from "@/components/status-label";
 import { db, usageToday } from "@/lib/server";
 import { signOut } from "../../login/actions";
 import { ReadingSettings } from "./reading-settings";
+import { PageMotion } from "@/components/page-motion";
+import { PageTitle } from "@/components/page-title";
 
 /** Settings, at /settings. No main button, because changes save at once. */
 export default async function SettingsPage() {
@@ -14,10 +16,9 @@ export default async function SettingsPage() {
     { label: "High quality", ...usage.high },
   ];
   return (
-    <main className="page page-narrow">
-      <div className="page-head">
-        <h1>Settings</h1>
-      </div>
+    <PageMotion>
+    <main className="page page-narrow page-settings">
+      <PageTitle kicker="House rules" title="Settings" />
 
       <section aria-labelledby="reading">
         <h2 id="reading">Reading</h2>
@@ -80,5 +81,6 @@ export default async function SettingsPage() {
         </form>
       </section>
     </main>
+    </PageMotion>
   );
 }

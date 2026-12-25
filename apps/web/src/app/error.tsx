@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { PageMotion } from "@/components/page-motion";
 
 /** Whole page failed: what happened, Try again, and a link to Library. */
 export default function ErrorPage({ retry }: { error: Error; retry: () => void }) {
   return (
+    <PageMotion>
     <main className="page page-narrow">
       <div className="empty">
         <h1>This page didn&rsquo;t load</h1>
@@ -19,5 +21,6 @@ export default function ErrorPage({ retry }: { error: Error; retry: () => void }
         </div>
       </div>
     </main>
+    </PageMotion>
   );
 }

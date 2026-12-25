@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getNovel, latestBatch, listChapterHeads } from "@nt/db";
 import { Meter } from "@/components/meter";
+import { PageMotion } from "@/components/page-motion";
+import { PageTitle } from "@/components/page-title";
 import { Spine } from "@/components/spine";
 import { isUuid } from "@/lib/api";
 import { coverUrl } from "@/lib/cover";
@@ -26,18 +28,10 @@ export default async function NovelLayout(props: LayoutProps<"/novels/[id]">) {
   const percent = current && chapters.length > 0 ? Math.round((current.position / chapters.length) * 100) : null;
 
   return (
-    <main className="page novel">
-      <aside className="novel-side">
+    <PageMotion>
+    <main className="page page-novel novel">
+      <aside className="novel-side arrive">
         <Spine id={novel.id} title={novel.originalTitle || novel.title} size="large" cover={coverUrl(novel)} />
-        <h1>{novel.title}</h1>
-        {novel.originalTitle && (
-          <p className="muted" lang="zh">
-            {novel.originalTitle}
-          </p>
-        )}
-        <p className="muted small">
-          {chapters.length === 0 ? "No chapters yet" : `${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}`}
-        </p>
         {percent != null && <Meter percent={percent} label={`${novel.title}: ${percent}% read`} />}
         <Link href={action.href} className="btn btn-primary">
           {action.label}
@@ -52,6 +46,9 @@ export default async function NovelLayout(props: LayoutProps<"/novels/[id]">) {
         )}
       </aside>
       <div className="novel-main">
+        <PageTitle kicker={chapters.length === 0 ? "No chapters yet" : `${chapters.length} ${chapters.length === 1 ? "chapter" : "chapters"}`} title={novel.title}>
+          {novel.originalTitle && <p lang="zh">{novel.originalTitle}</p>}
+        </PageTitle>
         {batch && (
           <BatchProgress key={batch.id} initial={{ id: batch.id, status: batch.status, added: batch.added, total: batch.total, message: batch.message }} />
         )}
@@ -67,5 +64,6 @@ export default async function NovelLayout(props: LayoutProps<"/novels/[id]">) {
         </div>
       </div>
     </main>
+    </PageMotion>
   );
 }

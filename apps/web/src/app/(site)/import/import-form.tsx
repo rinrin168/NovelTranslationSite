@@ -102,7 +102,7 @@ export function ImportForm() {
 
   if (phase === "choose" || phase === "reading") {
     return (
-      <div className="stack mt-6">
+      <div className="stack">
         <div className="field">
           <label htmlFor="book">PDF or ePub file</label>
           <input
@@ -110,7 +110,7 @@ export function ImportForm() {
             ref={input}
             type="file"
             accept=".pdf,.epub,application/pdf,application/epub+zip"
-            className="input"
+            className="dropzone"
             disabled={phase === "reading"}
             onChange={(e) => void choose(e.target.files?.[0])}
           />
@@ -135,7 +135,7 @@ export function ImportForm() {
   const importing = phase === "importing";
   return (
     <form
-      className="stack mt-6"
+      className="stack"
       onSubmit={(e) => {
         e.preventDefault();
         void run();

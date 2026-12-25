@@ -1,0 +1,111 @@
+/* The landing page: covers, step cards, featured novels and the line art behind the site. */
+@layer components {
+  /* 14. Landing page: covers fanned on the left, introduction on the right. */
+  .hero { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-12); align-items: center; min-height: 520px; }
+  .hero-text { display: grid; gap: var(--space-6); justify-items: start; }
+  .hero-text h1 { font: 700 var(--text-hero) / 1.05 var(--font-read); }
+  .landing-lead { max-width: 30em; color: var(--muted); font-size: var(--text-lead); }
+  .hero-text .btn { min-width: 160px; }
+  .fan { --card: 165px; --spread: 21px; position: relative; height: calc(var(--card) * 2.1); }
+  .fan-card {
+    position: absolute; bottom: var(--space-8); left: calc(50% - var(--card) / 2); width: var(--card); aspect-ratio: 2 / 3;
+    padding: var(--space-1); border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--surface);
+    box-shadow: var(--shadow-book); cursor: pointer; z-index: var(--stack); transform-origin: 50% 120%;
+    transform: translateX(calc(var(--turn) * var(--spread))) rotate(calc(var(--turn) * 6deg));
+    transition: transform 700ms cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 700ms ease-out;
+  }
+  .fan-card img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius-control); }
+  .fan-card[aria-pressed="true"] img { animation: card-turn 1.8s ease-in-out; }
+  .fan-card.is-lifted { transform: translateX(calc(var(--turn) * var(--spread))) translateY(calc(-1 * var(--space-8))) rotate(calc(var(--turn) * 2deg)) scale(1.14); box-shadow: var(--shadow-float); }
+  .landing-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-6); margin-top: var(--space-16); }
+  .landing-steps li { display: grid; gap: var(--space-2); align-content: start; }
+  .landing-steps .icon { width: 28px; height: 28px; color: var(--accent); }
+  @media (max-width: 859px) {
+    .hero { grid-template-columns: 1fr; text-align: center; min-height: 0; }
+    .hero-text { justify-items: center; }
+    .hero-text .row { justify-content: center; }
+  }
+  @media (max-width: 639px) {
+    .fan { --card: 120px; --spread: 12px; }
+    .hero-text h1 { font-size: var(--text-display); }
+  }
+  /* 15. The default theme: one gradient behind the whole site. Sepia and Dark stay plain. */
+  :root:not([data-theme="sepia"], [data-theme="dark"]):has(.landing) body { background: var(--band-gradient); }
+  /* Jade bars and mint cards on the landing page. The rest of the site keeps its own bars. */
+  :root:not([data-theme="sepia"], [data-theme="dark"]):has(.landing) :is(.topbar, .bottombar) { background: var(--jade); border-color: var(--frost); --ink: #ffffff; --muted: #e3f3ea; --accent: #ffffff; --accent-soft: #046258; --surface: #057569; --line-strong: var(--mint); color: var(--ink); }
+  :root:not([data-theme="sepia"], [data-theme="dark"]) .landing-steps .card { background: var(--mint); border-color: var(--mint); color: var(--deep); --ink: var(--deep); --muted: var(--deep); --accent: #1c434a; }
+  :root:not([data-theme="sepia"], [data-theme="dark"]) .landing-steps .card:nth-child(2) { background: var(--frost); border-color: var(--frost); }
+  .landing-steps h2 { font-family: var(--font-ui); font-weight: 650; }
+  .landing-steps .card { box-shadow: var(--shadow-card); background-image: none; }
+  .landing-steps .card { transition: transform 400ms ease-out; }
+  .landing-steps .card:hover { transform: translateY(calc(-1 * var(--space-2))); }
+  .hero { padding: var(--space-8) 0; }
+  .landing-steps .card { border-top: var(--space-1) solid var(--accent); }
+  /* Background art: faint line drawings behind everything, in the default theme only. */
+  [data-theme="sepia"] .backdrop, [data-theme="dark"] .backdrop { display: none; }
+  .backdrop { display: block; position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; color: var(--decor); }
+  .decor { position: absolute; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; opacity: 0.16; }
+  .decor .solid { fill: currentColor; stroke: none; }
+  .decor .fill { fill: currentColor; fill-opacity: 0.18; }
+  .decor-moon { top: 40px; right: -40px; width: min(440px, 70vw); opacity: 0.2; }
+  .decor-cloud { top: 24%; left: -30px; width: min(280px, 50vw); }
+  .decor-water { left: -5%; bottom: 32%; width: 110%; height: 220px; opacity: 0.2; }
+  .decor-water path { fill: currentColor; fill-opacity: 0.28; stroke-width: 1; stroke-opacity: 0.7; vector-effect: non-scaling-stroke; }
+  .decor-lotus { left: -20px; bottom: 0; width: min(380px, 65vw); }
+  .decor-leaves { right: 12px; bottom: 14%; width: min(150px, 22vw); }
+
+  /* The art belongs to the page and scrolls with it, so content never slides across a stuck picture. */
+  body { position: relative; }
+  html { scroll-behavior: smooth; }
+
+  /* Featured novels: cover and description change sides from one to the next. */
+  .featured { display: grid; gap: var(--space-16); margin-top: var(--space-16); }
+  .featured h2 { text-align: center; font: 700 var(--text-display) / 1.2 var(--font-read); }
+  .feature { display: grid; grid-template-columns: 280px 1fr; gap: var(--space-12); align-items: center; }
+  .feature:nth-of-type(even) { grid-template-columns: 1fr 280px; }
+  .feature:nth-of-type(even) .feature-cover { order: 1; }
+  .feature-cover { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--radius-panel); box-shadow: var(--shadow-float); transition: transform 700ms cubic-bezier(0.25, 0.8, 0.25, 1); }
+  .feature:hover .feature-cover { transform: translateY(calc(-1 * var(--space-2))) scale(1.02); }
+  .feature-text { display: grid; gap: var(--space-3); }
+  .feature-text h3 { font: 700 var(--text-title) / 1.2 var(--font-read); }
+  .feature-zh { font-family: var(--font-zh); font-size: var(--text-lead); color: var(--muted); }
+  .feature-facts { font-size: var(--text-small); color: var(--muted); }
+  @media (max-width: 639px) {
+    .feature, .feature:nth-of-type(even) { grid-template-columns: 1fr; gap: var(--space-4); }
+    .feature:nth-of-type(even) .feature-cover { order: 0; }
+    .feature-cover { max-width: 240px; justify-self: center; }
+  }
+
+  /* Movement waits, paused, until the piece is pointed at; it then carries on from where it stopped. */
+  .decor { overflow: visible; transition: opacity 800ms ease-out; }
+  .decor.is-moving { opacity: 0.32; }
+  .decor :is(.spin, .fly, .drift, .wave, .sway) { animation-duration: 4.8s; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; animation-play-state: paused; }
+  .decor.is-moving :is(.spin, .fly, .drift, .wave, .sway) { animation-play-state: running; }
+  .decor .spin { animation-name: spin-slow; animation-duration: 36s; animation-timing-function: linear; animation-direction: normal; transform-origin: 170px 150px; }
+  .decor .fly { animation-name: fly; animation-duration: 3.6s; }
+  .decor .fly:nth-of-type(2) { animation-duration: 4.2s; }
+  .decor .fly:nth-of-type(3) { animation-duration: 4.8s; }
+  .decor .drift { animation-name: drift; }
+  .decor .wave { animation-name: wave; animation-duration: 5.4s; transform-box: fill-box; transform-origin: 50% 50%; }
+  .decor .wave:nth-of-type(2) { animation-duration: 7.2s; animation-direction: alternate-reverse; }
+  .decor .wave:nth-of-type(3) { animation-duration: 9s; }
+  .decor .sway { animation-name: sway; animation-duration: 3s; transform-box: fill-box; transform-origin: 50% 100%; }
+  .decor .sway-back { animation-duration: 4.2s; }
+
+  /* Stars: only a circle around the pointer lets them show. */
+  .sky { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 600ms ease-out;
+    -webkit-mask-image: radial-gradient(circle 240px at var(--x, 50%) var(--y, 50%), #000 30%, transparent); mask-image: radial-gradient(circle 240px at var(--x, 50%) var(--y, 50%), #000 30%, transparent); }
+  .star { position: absolute; width: 8px; height: 8px; background: var(--accent); clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); animation: twinkle 2.4s ease-in-out infinite; }
+  .star-1 { width: 12px; height: 12px; }
+  .star-2 { width: 17px; height: 17px; background: var(--ink); }
+}
+
+@keyframes card-turn { from { transform: perspective(900px) rotateY(0deg); } to { transform: perspective(900px) rotateY(360deg); } }
+
+@keyframes twinkle { 0%, 100% { opacity: 0.35; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1.15); } }
+
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+@keyframes fly { from { transform: translate(0, 0); } to { transform: translate(-26px, -14px); } }
+@keyframes drift { from { transform: translateX(0); } to { transform: translateX(34px); } }
+@keyframes wave { from { transform: translate(-14px, -6px) scaleY(0.92); } to { transform: translate(14px, 8px) scaleY(1.12); } }
+@keyframes sway { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }

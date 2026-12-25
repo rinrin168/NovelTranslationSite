@@ -816,3 +816,15 @@ Lore wiki growth: the worker reads each finished chapter once more (`extractLore
 
 Reading tools (migrations 0006 to 0008): `glossary_terms.first_position` and `lore_history` (spoiler guard for the wiki); `translations.flagged` and `retry` (marked paragraphs, translated again with the rejected text shown to the AI); `reading_log` (a chapter read to 90% counts once a day); `batches` and the `batch` queue (the worker fetches and adds chapters from links, 2.5 seconds apart, using the same safe fetcher and robots.txt rules as a single link). ePub is built on request by `/api/novels/[id]/epub`. Pinyin comes from `pinyin-pro` in the browser.
 
+
+## Modern vintage (first design experiment)
+
+The pages after the landing page were redesigned. Where this section disagrees with the text above, this section wins.
+
+- **Landing page.** Unchanged: it keeps the jade colours in the default theme. Continue opens into the library.
+- **Themes.** The default theme is now called **Paper**: warm ivory with a faint grain, and the landing page's teal on the top and bottom bars. Sepia is deeper, with leather bars. Dark is lamplight.
+- **Fonts.** Fraunces is the display font for headings. Hanken Grotesk, Literata and Noto Serif SC keep their jobs.
+- **Accent per page.** Oxblood for Library and novel pages, indigo for Add and Search, ochre for Import and Words, plum for Saved and Add a novel, forest for Settings and the reader. Amber still means you need to do something, and red means failed or deleting.
+- **Page layouts.** Sign in: a cloth cover beside a reader's card. Library: the book in progress on burgundy, then wooden shelves, then the reading ledger. Novel: a title page with folder tabs. Search: a catalogue drawer and index cards. Settings: a numbered form.
+- **Motion.** All of it is in `motion.css`. Pages cross-fade, chapters slide, cards rise one after another, dialogs pop. Each page puts `PageMotion` around its outer element, and new pages use `PageTitle` for the heading. With reduced motion on, only the landing page covers still move.
+- **Style files.** `app.css` (colours, sizes and shared parts), `landing.css`, `features.css` (reader tools, characters, glossary), `pages.css` (each page's look), `motion.css`.

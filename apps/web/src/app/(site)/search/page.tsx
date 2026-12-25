@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import { searchParagraphs, type SearchHit } from "@nt/db";
 import { db } from "@/lib/server";
+import { PageMotion } from "@/components/page-motion";
+import { PageTitle } from "@/components/page-title";
 
 const SNIPPET = 240;
 
@@ -29,9 +31,12 @@ export default async function SearchPage(props: PageProps<"/search">) {
   const hits: SearchHit[] = query ? await searchParagraphs(db(), query) : [];
 
   return (
-    <main className="page">
-      <h1>Search</h1>
-      <form role="search" method="get" action="/search" className="row search-form">
+    <PageMotion>
+    <main className="page page-search">
+      <PageTitle kicker="The card catalogue" title="Search">
+        <p>Find a name or phrase in any chapter you have saved.</p>
+      </PageTitle>
+      <form role="search" method="get" action="/search" className="drawer arrive">
         <label className="sr-only" htmlFor="q">
           Search the chapters
         </label>
@@ -72,5 +77,6 @@ export default async function SearchPage(props: PageProps<"/search">) {
         </>
       )}
     </main>
+    </PageMotion>
   );
 }

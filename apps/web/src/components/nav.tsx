@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bookmark, Languages, Library, Plus, Settings } from "lucide-react";
+import { BookOpen, Bookmark, Languages, Library, Plus, Settings } from "lucide-react";
 
 const novelIdFrom = (path: string) => path.match(/^\/novels\/([0-9a-f-]{36})/)?.[1];
 
@@ -16,6 +16,7 @@ export function TopBar() {
     <header className="topbar">
       <nav className="topbar-inner" aria-label="Main">
         <Link href="/" className="brand">
+          <BookOpen className="icon" aria-hidden />
           My Novels
         </Link>
         <Link href="/library" className="navlink" aria-current={isLibrary ? "page" : undefined}>

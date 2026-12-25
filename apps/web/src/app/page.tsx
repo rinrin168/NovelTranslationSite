@@ -3,13 +3,14 @@ import { BookOpen, ClipboardPaste, Languages } from "lucide-react";
 import { CardFan } from "@/components/card-fan";
 import { Backdrop } from "@/components/backdrop";
 import { BottomBar, TopBar } from "@/components/nav";
+import { PageMotion } from "@/components/page-motion";
 import { StarField } from "@/components/star-field";
 import { requireOwner } from "@/lib/auth";
 
 const STEPS = [
   { Icon: ClipboardPaste, title: "Paste a chapter", text: "Add your novel, then paste a chapter in Chinese." },
   { Icon: Languages, title: "Watch it translate", text: "The English appears part by part, and names stay the same." },
-  { Icon: BookOpen, title: "Read comfortably", text: "Jade, sepia or dark, with the Chinese underneath if you like." },
+  { Icon: BookOpen, title: "Read comfortably", text: "Paper, sepia or dark, with the Chinese underneath if you like." },
 ];
 
 // Descriptions are our own words, not the publishers' blurbs.
@@ -44,6 +45,7 @@ export default async function LandingPage() {
       <Backdrop />
       <StarField />
       <TopBar />
+      <PageMotion>
       <main className="page landing">
         <div className="hero">
           <CardFan />
@@ -54,7 +56,7 @@ export default async function LandingPage() {
               chapter, and pick up where you left off.
             </p>
             <div className="row">
-              <Link href="/library" className="btn btn-primary">
+              <Link href="/library" className="btn btn-primary" transitionTypes={["enter"]}>
                 Continue
               </Link>
               <a href="#how" className="btn btn-secondary">
@@ -93,6 +95,7 @@ export default async function LandingPage() {
           ))}
         </section>
       </main>
+      </PageMotion>
       <BottomBar />
     </>
   );

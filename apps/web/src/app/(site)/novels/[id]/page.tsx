@@ -6,6 +6,7 @@ import { ChapterStatus } from "@/components/chapter-status";
 import { isUuid } from "@/lib/api";
 import { db } from "@/lib/server";
 import { ScrollToCurrent } from "./scroll-to-current";
+import { PageMotion } from "@/components/page-motion";
 
 /** Chapters tab: number, title, and a status if it is not finished. */
 export default async function ChaptersTab(props: PageProps<"/novels/[id]">) {
@@ -21,16 +22,19 @@ export default async function ChaptersTab(props: PageProps<"/novels/[id]">) {
   );
   if (chapters.length === 0) {
     return (
-      <div className="empty">
+      <PageMotion>
+      <div className="empty arrive">
         <h2>No chapters yet</h2>
         <p className="muted">Paste the first chapter and it will be translated here.</p>
       </div>
+      </PageMotion>
     );
   }
 
   const reset = pacificDay().reset.toISOString();
   return (
-    <>
+    <PageMotion>
+    <div>
       <ul className="list">
         {chapters.map((c) => {
           const t = c.translation;
@@ -61,6 +65,7 @@ export default async function ChaptersTab(props: PageProps<"/novels/[id]">) {
         })}
       </ul>
       <ScrollToCurrent />
-    </>
+    </div>
+    </PageMotion>
   );
 }

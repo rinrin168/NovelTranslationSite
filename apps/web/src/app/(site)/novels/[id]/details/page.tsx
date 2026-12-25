@@ -4,6 +4,7 @@ import { coverUrl } from "@/lib/cover";
 import { db } from "@/lib/server";
 import { CoverField } from "./cover-field";
 import { DeleteNovel, DetailsForm } from "./details-form";
+import { PageMotion } from "@/components/page-motion";
 
 /** Details tab: titles, style notes for the translator, and Delete novel at the bottom. */
 export default async function DetailsTab(props: PageProps<"/novels/[id]/details">) {
@@ -12,6 +13,7 @@ export default async function DetailsTab(props: PageProps<"/novels/[id]/details"
   const [novel, chapterCount] = await Promise.all([getNovel(db(), id), countChapters(db(), id)]);
   if (!novel) return null;
   return (
+    <PageMotion>
     <div className="stack max-w-(--form)">
       <section className="card" aria-labelledby="cover-title">
         <h2 id="cover-title">Cover</h2>
@@ -33,5 +35,6 @@ export default async function DetailsTab(props: PageProps<"/novels/[id]/details"
         <DeleteNovel id={novel.id} chapterCount={chapterCount} />
       </section>
     </div>
+    </PageMotion>
   );
 }

@@ -3,6 +3,8 @@ import { getReaderChapter, listNovels } from "@nt/db";
 import { isUuid } from "@/lib/api";
 import { db, usageToday } from "@/lib/server";
 import { AddChapterForm } from "./add-form";
+import { PageMotion } from "@/components/page-motion";
+import { PageTitle } from "@/components/page-title";
 
 /** Add a chapter, at /add. Main action: Translate chapter. */
 export default async function AddPage(props: PageProps<"/add">) {
@@ -15,10 +17,9 @@ export default async function AddPage(props: PageProps<"/add">) {
   const before = typeof from === "string" && isUuid(from) ? await getReaderChapter(db(), from) : null;
   const startUrl = before && before.novel.id === preselected ? (before.chapter.nextUrl ?? undefined) : undefined;
   return (
-    <main className="page page-narrow">
-      <div className="page-head">
-        <h1>{startUrl ? "Next chapter" : "Add a chapter"}</h1>
-      </div>
+    <PageMotion>
+    <main className="page page-narrow page-add">
+      <PageTitle kicker="The writing desk" title={startUrl ? "Next chapter" : "Add a chapter"} />
       <AddChapterForm
         key={startUrl ?? preselected}
         startUrl={startUrl}
@@ -30,5 +31,6 @@ export default async function AddPage(props: PageProps<"/add">) {
         }}
       />
     </main>
+    </PageMotion>
   );
 }

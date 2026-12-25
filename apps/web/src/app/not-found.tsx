@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { PageMotion } from "@/components/page-motion";
 
 export default function NotFound() {
   return (
+    <PageMotion>
     <main className="page page-narrow">
       <div className="empty">
         <h1>This page doesn&rsquo;t exist</h1>
@@ -11,5 +13,6 @@ export default function NotFound() {
         </Link>
       </div>
     </main>
+    </PageMotion>
   );
 }

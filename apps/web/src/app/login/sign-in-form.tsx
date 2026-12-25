@@ -1,11 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
-import { TriangleAlert } from "lucide-react";
+import { useActionState, useState } from "react";
+import { Eye, EyeOff, TriangleAlert } from "lucide-react";
 import { signIn, type SignInState } from "./actions";
 
 export function SignInForm({ expired }: { expired: boolean }) {
   const [state, action, pending] = useActionState<SignInState, FormData>(signIn, {});
+
+  const [show, setShow] = useState(false);
 
   return (
     <form action={action} className="stack mt-6" noValidate>
@@ -29,16 +31,27 @@ export function SignInForm({ expired }: { expired: boolean }) {
       </div>
       <div className="field">
         <label htmlFor="password">Password</label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          className="input"
-          aria-invalid={state.error ? true : undefined}
-          aria-describedby={state.error ? "sign-in-error" : undefined}
-          required
-        />
+        <div className="password">
+          <input
+            id="password"
+            name="password"
+            type={show ? "text" : "password"}
+            autoComplete="current-password"
+            className="input"
+            aria-invalid={state.error ? true : undefined}
+            aria-describedby={state.error ? "sign-in-error" : undefined}
+            required
+          />
+          <button
+            type="button"
+            className="btn btn-icon"
+            aria-label="Show the password"
+            aria-pressed={show}
+            onClick={() => setShow(!show)}
+          >
+            {show ? <EyeOff className="icon" aria-hidden /> : <Eye className="icon" aria-hidden />}
+          </button>
+        </div>
         {state.error && (
           <p id="sign-in-error" className="field-error" role="alert">
             {state.error}

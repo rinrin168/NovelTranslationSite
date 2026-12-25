@@ -45,21 +45,29 @@ export function Shelf({ books }: { books: ShelfBook[] }) {
           {shown.map((b, i) => (
             <li key={b.id} style={{ "--i": i } as React.CSSProperties}>
               <Link href={`/novels/${b.id}`} className="book">
-                <Spine id={b.id} title={b.originalTitle || b.title} cover={b.cover} />
-                <strong>{b.title}</strong>
-                <span className="muted small">{b.progress}</span>
-                {b.percent != null && <Meter percent={b.percent} label={`${b.title}: ${b.progress}`} />}
+                <span className="book-stand">
+                  <Spine id={b.id} title={b.originalTitle || b.title} cover={b.cover} />
+                </span>
+                <span className="book-label">
+                  <strong>{b.title}</strong>
+                  <span className="muted small">{b.progress}</span>
+                  {b.percent != null && <Meter percent={b.percent} label={`${b.title}: ${b.progress}`} />}
+                </span>
               </Link>
             </li>
           ))}
           {!q && (
             <li style={{ "--i": shown.length } as React.CSSProperties}>
               <Link href="/novels/new" className="book book-add">
-                <span className="add-tile">
-                  <Plus className="icon" aria-hidden />
+                <span className="book-stand">
+                  <span className="add-tile">
+                    <Plus className="icon" aria-hidden />
+                  </span>
                 </span>
-                <strong>Add a novel</strong>
-                <span className="muted small">Start another shelf</span>
+                <span className="book-label">
+                  <strong>Add a novel</strong>
+                  <span className="muted small">Start another shelf</span>
+                </span>
               </Link>
             </li>
           )}

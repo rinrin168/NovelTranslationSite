@@ -1,0 +1,59 @@
+/* Movement, in one place: page changes, things arriving, dialogs and menus. */
+@layer components {
+  /* Page changes (React view transitions; see components/page-motion.tsx). */
+  ::view-transition { pointer-events: none; }
+  ::view-transition-old(root) { animation: var(--t-med) var(--ease) both fade-out; }
+  ::view-transition-new(root) { animation: var(--t-slow) var(--ease) both fade-in; }
+  ::view-transition-old(.page-out) { animation: var(--t-fast) ease-in both fade-out; }
+  ::view-transition-new(.page-in) { animation: var(--t-slow) var(--ease) 80ms both settle; }
+  /* Leaving the landing page: its cover swells and fades, and the reading room rises into place. */
+  ::view-transition-old(.close-cover) { animation: var(--t-med) ease-in both leave-cover; }
+  ::view-transition-new(.open-book) { animation: 620ms var(--ease) 140ms both open-book; }
+  /* Turning chapters. */
+  ::view-transition-old(.turn-forward), ::view-transition-old(.turn-back) { animation: var(--t-fast) ease-in both fade-out; }
+  ::view-transition-new(.turn-forward) { animation: var(--t-slow) var(--ease) 60ms both from-right; }
+  ::view-transition-new(.turn-back) { animation: var(--t-slow) var(--ease) 60ms both from-left; }
+  /* The bars stay put while the page changes under them. */
+  ::view-transition-group(site-header), ::view-transition-group(site-footer), ::view-transition-group(reader-bar) { z-index: 10; }
+
+  /* Things arriving, one after another. Set --i on each item to stagger them. */
+  .arrive, .shelf > li, .saved-list > li, .word-list > li, .novel .list > li, .stats > div {
+    animation: settle var(--t-slow) var(--ease) both;
+    animation-delay: calc(min(var(--i, 0), 10) * 55ms + 60ms);
+  }
+  :is(.saved-list, .word-list, .novel .list) > li:nth-child(2), .stats > div:nth-child(2) { --i: 1; }
+  :is(.saved-list, .word-list, .novel .list) > li:nth-child(3), .stats > div:nth-child(3) { --i: 2; }
+  :is(.saved-list, .word-list, .novel .list) > li:nth-child(4), .stats > div:nth-child(4) { --i: 3; }
+  :is(.saved-list, .word-list, .novel .list) > li:nth-child(5) { --i: 4; }
+  :is(.saved-list, .word-list, .novel .list) > li:nth-child(n + 6) { --i: 5; }
+
+  /* Sections further down rise as they are scrolled into view, where the browser can do it. */
+  @supports (animation-timeline: view()) {
+    .on-scroll, .featured > .feature { animation: settle linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
+  }
+
+  /* Dialogs and menus. */
+  dialog.tool[open], dialog.panel[open] { animation: pop var(--t-med) var(--ease) both; }
+  dialog[open]::backdrop { animation: fade-in var(--t-med) var(--ease) both; }
+  .lang-pop { animation: pop var(--t-fast) var(--ease) both; }
+  .notice, .field-error { animation: settle var(--t-med) var(--ease) both; }
+  .review > * { animation: settle var(--t-med) var(--ease) both; }
+  .toast { animation: settle var(--t-med) var(--ease) both; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    /* The landing page covers keep turning, at the owner's request. Everything else stays still. */
+    *:not(.fan-card, .fan-card img), *::after, *::before { transition: none !important; animation: none !important; }
+    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  }
+}
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes settle { from { opacity: 0; transform: translateY(12px); } }
+@keyframes pop { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+@keyframes leave-cover { to { opacity: 0; transform: scale(1.04); } }
+@keyframes open-book { from { opacity: 0; transform: translateY(40px) scale(0.98); } }
+@keyframes from-right { from { opacity: 0; transform: translateX(40px); } }
+@keyframes from-left { from { opacity: 0; transform: translateX(-40px); } }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
