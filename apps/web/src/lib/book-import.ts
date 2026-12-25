@@ -8,9 +8,11 @@ import {
   linesToParagraphs,
   looksLineBroken,
   LIMITS,
+  pdfLines,
   removePageFurniture,
   splitByHeadings,
   type BookChapter,
+  type PrintedLine,
 } from "@nt/shared";
 
 export type ParsedBook = { title: string; language: "zh" | "en"; chapters: BookChapter[]; warnings: string[] };
@@ -41,11 +43,24 @@ function finish(title: string, chapters: BookChapter[], warnings: string[]): Par
 // ---- PDF ---------------------------------------------------------------------
 
 async function readPdf(bytes: Uint8Array, name: string, onStatus: (text: string) => void): Promise<ParsedBook> {
-  const { getDocumentProxy, extractText, getMeta } = await import("unpdf");
+  const { getDocumentProxy, getMeta } = await import("unpdf");
   onStatus("Reading the PDF");
   const pdf = await getDocumentProxy(bytes);
-  const { text: pages } = await extractText(pdf, { mergePages: false });
-  const lines = pages.flatMap((page) => page.split("\n"));
+  const pages: PrintedLine[][] = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    if (n % 100 === 0) onStatus(`Reading page ${n} of ${pdf.numPages}`);
+    const page = await pdf.getPage(n);
+    const lines: PrintedLine[] = [{ text: "", style: "" }];
+    for (const item of (await page.getTextContent()).items) {
+      if (!("str" in item)) continue;
+      const line = lines[lines.length - 1];
+      if (!line.style && item.str.trim()) line.style = `${item.fontName} ${item.height.toFixed(1)}`;
+      line.text += item.str;
+      if (item.hasEOL) lines.push({ text: "", style: "" });
+    }
+    pages.push(lines);
+  }
+  const lines = pdfLines(pages);
   const total = lines.join("").replace(/\s/g, "").length;
   if (total < 200) {
     throw new Error("This PDF has no text to read. It may be scanned pages, which need text recognition first.");
